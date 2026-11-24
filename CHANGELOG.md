@@ -12,6 +12,7 @@
 * Look for the package given to `import()` or `mount()` in the vendor directories of the mounted directories too, so a mounted directory can import the packages of its own `castor.composer.json`
 * Add `withStdioInherited()` to the context, to run a process on the standard input, output and error of Castor, like from a shell script: it sees the real terminal and its size, or the redirections
 * Add the `CASTOR_STDIO_INHERITED` environment variable, to inherit the standard streams in every context for the early adopters: `withStdioInherited()` and `withStdioInherited(false)` still decide for a context
+* Accept the options of the context in `context()`, to get a modified copy of the current or of a named context in one call: `run('ls', context: context(workingDirectory: 'app', pty: false))`. They are applied by the new `Context::with()` method, available on any context, and must be named
 
 ### Deprecations
 
