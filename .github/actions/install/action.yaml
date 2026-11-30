@@ -29,7 +29,7 @@ runs:
         curl -fsSL "https://dl.static-php.dev/static-php-cli/common/php-${PHP_VERSION}-cli-macos-x86_64.tar.gz" | tar -xz -C "${RUNNER_TEMP}/php"
         # Composer >= 2.9 uses HTTP/3 when curl supports it, and the curl
         # bundled in the static PHP crashes on macOS with HTTP/3
-        curl -fsSL -o "${RUNNER_TEMP}/php/composer" https://getcomposer.org/download/2.8.12/composer.phar
+        curl --compressed -fsSL -o "${RUNNER_TEMP}/php/composer" https://getcomposer.org/download/2.8.12/composer.phar
         chmod +x "${RUNNER_TEMP}/php/composer"
         echo "${RUNNER_TEMP}/php" >> "$GITHUB_PATH"
         "${RUNNER_TEMP}/php/php" --version
