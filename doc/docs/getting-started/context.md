@@ -518,6 +518,17 @@ and with `CASTOR_USE_SECTION` in a terminal. The output is then read as usual.
 A `CTRL+C` reaches both the process and Castor: see
 [the signals documentation](../going-further/interacting-with-castor/signals.md#interrupting-a-task).
 
+Early adopters can inherit the standard streams in every context with the
+`CASTOR_STDIO_INHERITED` environment variable:
+
+```bash
+export CASTOR_STDIO_INHERITED=1
+```
+
+It only changes the default value: a context built with `withStdioInherited()`
+or `withStdioInherited(false)` keeps it, so a project can force the behavior of
+its tasks, for example in its [default context](#setting-a-default-context).
+
 ### Trapping signals
 
 By default, a signal sent to Castor - like the `SIGINT` triggered by a `CTRL+C` -

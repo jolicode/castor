@@ -26,6 +26,30 @@ class StdioInheritedTest extends TaskTestCase
         $this->assertStringContainsString('Captured: ""', $process->getOutput());
     }
 
+    public function testTheStreamsAreNotInheritedByDefault(): void
+    {
+        $process = $this->runTask(['default-context'], '{{ base }}/tests/fixtures/valid/stdio-inherited');
+
+        $this->assertSame(0, $process->getExitCode(), $process->getErrorOutput());
+        $this->assertStringContainsString('Captured: "foo"', $process->getOutput());
+    }
+
+    public function testTheEnvironmentVariableInheritsTheStreamsByDefault(): void
+    {
+        $process = $this->runTask(['default-context'], '{{ base }}/tests/fixtures/valid/stdio-inherited', env: ['CASTOR_STDIO_INHERITED' => '1']);
+
+        $this->assertSame(0, $process->getExitCode(), $process->getErrorOutput());
+        $this->assertStringContainsString('Captured: ""', $process->getOutput());
+    }
+
+    public function testTheContextWinsOverTheEnvironmentVariable(): void
+    {
+        $process = $this->runTask(['not-inherited'], '{{ base }}/tests/fixtures/valid/stdio-inherited', env: ['CASTOR_STDIO_INHERITED' => '1']);
+
+        $this->assertSame(0, $process->getExitCode(), $process->getErrorOutput());
+        $this->assertStringContainsString('Captured: "foo"', $process->getOutput());
+    }
+
     public function testTheProcessSeesTheTerminalOfCastor(): void
     {
         $output = $this->runInTerminal(['streams']);

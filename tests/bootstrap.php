@@ -12,6 +12,11 @@ Castor\Helper\PathHelper::initialize(
 putenv('COMPOSER_VENDOR_DIR');
 unset($_SERVER['COMPOSER_VENDOR_DIR'], $_ENV['COMPOSER_VENDOR_DIR']);
 
+// The outputs are expected with the PTY, even for an early adopter who inherits
+// the standard streams everywhere
+putenv('CASTOR_STDIO_INHERITED');
+unset($_SERVER['CASTOR_STDIO_INHERITED'], $_ENV['CASTOR_STDIO_INHERITED']);
+
 // Locally, reuse the token of an authenticated `gh` CLI so the tests hitting
 // the GitHub API (see RepackHelper, and spc through CompileCommand) don't hit
 // the anonymous rate limit. In CI, GITHUB_TOKEN is already provided by the

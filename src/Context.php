@@ -4,6 +4,7 @@ namespace Castor;
 
 use Castor\Console\Output\VerbosityLevel;
 use Castor\Helper\PathHelper;
+use Castor\Helper\PlatformHelper;
 use Symfony\Component\DependencyInjection\Attribute\Exclude;
 
 /**
@@ -20,6 +21,8 @@ class Context implements \ArrayAccess
 
     public readonly bool $supportsInteraction;
 
+    public readonly bool $stdioInherited;
+
     /**
      * @param array<string, string|\Stringable|false>            $environment         A list of environment variables to add to the task
      * @param string[]                                           $verboseArguments    A list of arguments to pass to the command to enable verbose output
@@ -29,8 +32,10 @@ class Context implements \ArrayAccess
      *                                                                                well-known signals (CI env var, STDIN being a TTY).
      * @param int[]                                              $trappedSignals      A list of signals Castor must trap and forward to the
      *                                                                                process it runs, instead of being interrupted by them
-     * @param bool                                               $stdioInherited      Whether the process inherits the standard input, output
-     *                                                                                and error of Castor, when nothing reads its output
+     * @param ?bool                                              $stdioInherited      Whether the process inherits the standard input, output
+     *                                                                                and error of Castor, when nothing reads its output. When
+     *                                                                                null (default), the CASTOR_STDIO_INHERITED environment
+     *                                                                                variable decides.
      *
      * @phpstan-param ContextData $data The input parameter accepts an array or an Object
      */
@@ -55,10 +60,11 @@ class Context implements \ArrayAccess
         public readonly mixed $input = null,
         ?bool $supportsInteraction = null,
         public readonly array $trappedSignals = [],
-        public readonly bool $stdioInherited = false,
+        ?bool $stdioInherited = null,
     ) {
         $this->workingDirectory = $workingDirectory ?? PathHelper::getDefaultWorkingDirectory();
         $this->supportsInteraction = $supportsInteraction ?? self::detectSupportsInteraction();
+        $this->stdioInherited = $stdioInherited ?? filter_var(PlatformHelper::getEnv('CASTOR_STDIO_INHERITED'), \FILTER_VALIDATE_BOOL);
     }
 
     // @phpstan-ignore missingType.iterableValue

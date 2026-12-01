@@ -22,6 +22,18 @@ function streams(): void
 }
 
 #[AsTask]
+function default_context(): void
+{
+    io()->writeln('Captured: "' . trim(run('echo foo')->getOutput()) . '"');
+}
+
+#[AsTask]
+function not_inherited(): void
+{
+    io()->writeln('Captured: "' . trim(run('echo foo', context: context()->withStdioInherited(false))->getOutput()) . '"');
+}
+
+#[AsTask]
 function size(): void
 {
     run(['stty', 'size'], context: context()->withStdioInherited());
