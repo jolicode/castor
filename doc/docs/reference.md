@@ -116,4 +116,5 @@ Castor supports the following environment variables:
   [`CASTOR_MEMORY_LIMIT`](getting-started/remote.md#more-memory) in context of
   remote execution
 - [`CASTOR_NO_REMOTE`](going-further/extending-castor/remote-imports.md#preventing-remote-imports)
+- [`CASTOR_STDIO_INHERITED`](getting-started/context.md#inheriting-the-standard-streams)
 - [`CASTOR_USE_SECTION`](going-further/helpers/console-and-io.md#experimental-section-output) (deprecated)

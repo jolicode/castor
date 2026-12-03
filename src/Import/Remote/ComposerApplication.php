@@ -74,6 +74,10 @@ final class ComposerApplication extends BaseApplication
                 continue;
             }
 
+            // Composer::run() sets PHP_SELF to "castor composer", which is not
+            // a script: %command.invocation% would print "php 'castor composer' list"
+            $command->setHelp(str_replace('%command.invocation%', '%command.full_name%', $command->getHelp()));
+
             $commands[] = $command;
         }
 
