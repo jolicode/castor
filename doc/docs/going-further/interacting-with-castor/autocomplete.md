@@ -37,6 +37,11 @@ castor completion --help
 
 You have two options to make your arguments autocompleted.
 
+> [!TIP]
+> An argument or an option typed with a backed enum suggests the values of its
+> cases, without any configuration. See [Enum arguments and
+> options](../../getting-started/arguments.md#enum-arguments-and-options).
+
 ### Static suggestions
 
 In case your suggestions are fixed, you can pass them as an array in the

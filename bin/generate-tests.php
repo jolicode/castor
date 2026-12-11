@@ -232,6 +232,9 @@ add_test(['arguments:args-after-end-option', 'aa', '--', 'bb'], 'ArgumentsArgsAf
 add_test(['arguments:args-after-end-option', 'aa', 'bb'], 'ArgumentsArgsAfterEndOptionTooManyArguments');
 add_test(['arguments:args-after-end-option', '--', 'aa', 'bb'], 'ArgumentsArgsAfterEndOptionNotEnoughArguments');
 add_test(['arguments:args-after-end-option', 'foobar', '--', '-c', 'test'], 'ArgumentsArgsAfterEndOptionContextAfterDelimiter');
+add_test(['arguments:enum-argument', 'prod', '--from=staging'], 'ArgumentsEnumArgument');
+add_test(['arguments:enum-argument', 'qa'], 'ArgumentsEnumArgumentInvalidArgument');
+add_test(['arguments:enum-argument', 'prod', '--from=qa'], 'ArgumentsEnumArgumentInvalidOption');
 add_test(['arguments:no-validation', '--unknown-option', 'value'], 'ArgumentsNoValidation');
 add_test(['arguments:optional', 'foo'], 'ArgumentsOptional');
 add_test(['arguments:optional', 'foo', '--second-arg=bar'], 'ArgumentsOptionalWithSecondArg');

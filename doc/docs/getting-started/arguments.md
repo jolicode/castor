@@ -149,6 +149,35 @@ Please refer to the [Symfony
 documentation](https://symfony.com/doc/current/console/input.html#using-command-options)
 for more information about option modes.
 
+## Enum arguments and options
+
+A parameter typed with a [backed enum](https://www.php.net/manual/en/language.enumerations.backed.php)
+accepts only the values of its cases. Castor gives the task the matching case,
+suggests the values with the shell completion and lists them in the help:
+
+```php
+{{ php("examples/basic/arguments/enum-argument.php") }}
+```
+
+```console
+$ castor enum-argument [TAB]
+dev  prod  staging
+$ castor enum-argument prod --from=staging
+Promoting the release of staging to prod.
+$ castor enum-argument qa
+
+  The value "qa" is not valid for the "to" argument. Supported values are
+  "dev", "staging", "prod".
+
+```
+
+The `autocomplete` property of `#[AsArgument()]` or `#[AsOption()]` still
+replaces the suggestions. An enum option requires a value, unless you set its
+`mode`.
+
+> [!NOTE]
+> Only backed enums are supported, and not arrays of enums.
+
 ## Path arguments and options
 
 In some cases, you may want the user to provide a path in an argument or an option.
