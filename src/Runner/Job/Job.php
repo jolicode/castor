@@ -20,6 +20,8 @@ final class Job
     public private(set) ?\Throwable $exception = null;
     /** @internal */
     public readonly JobOutput $output;
+    /** The text shown next to the name of the job */
+    public private(set) string $status = '';
 
     /** How many things run in the job */
     private int $activities = 0;
@@ -90,6 +92,16 @@ final class Job
         $this->runningSince = null;
 
         return true;
+    }
+
+    /**
+     * Sets the text shown next to the name of the job, like what it is doing,
+     * then what it did once it is finished.
+     */
+    public function setStatus(string $status): void
+    {
+        // Shown on a single line
+        $this->status = trim(strtr($status, "\r\n", '  '));
     }
 
     public function isRunning(): bool
