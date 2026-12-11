@@ -14,6 +14,7 @@ use Castor\Exception\WaitFor\TimeoutReachedException;
 use Castor\Helper\CompressionMethod;
 use Castor\Helper\HasherHelper;
 use Castor\Helper\PathHelper;
+use Castor\Runner\Job\Job;
 use Castor\Runner\PhpServer;
 use JoliCode\PhpOsHelper\OsHelper;
 use Monolog\Level;
@@ -360,16 +361,30 @@ function input(): InputInterface
 
 function output(): OutputInterface
 {
-    // Inside a job of parallel(), the output is captured to be organized
-    $job = Container::get()->jobRegistry->getCurrent();
+    $jobRegistry = Container::get()->jobRegistry;
 
-    return $job ? $job->output : Container::get()->output;
+    // Inside a job, the output is captured to be organized
+    if ($job = $jobRegistry->getCurrent()) {
+        return $job->output;
+    }
+
+    $jobRegistry->suspend();
+
+    return Container::get()->output;
 }
 
 function io(): SymfonyStyle
 {
-    // Inside a job of parallel(), the output is captured to be organized
-    return Container::get()->jobRegistry->getCurrentIo() ?? Container::get()->symfonyStyle;
+    $jobRegistry = Container::get()->jobRegistry;
+
+    // Inside a job, the output is captured to be organized
+    if ($io = $jobRegistry->getCurrentIo()) {
+        return $io;
+    }
+
+    $jobRegistry->suspend();
+
+    return Container::get()->symfonyStyle;
 }
 
 /**
@@ -460,6 +475,34 @@ function cache(string $key, callable $or, bool $force = false): mixed
 function get_cache(): CacheItemPoolInterface&CacheInterface
 {
     return Container::get()->cache;
+}
+
+/**
+ * Runs the callback in the job of this name, and returns its result: the
+ * output of the callback (io(), output(), echo, the logs) and the one of the
+ * commands it runs are organized under the name of the job.
+ *
+ * The callback receives the job. Several calls with the same name run in the
+ * same job, which is shown with the output of all its runs.
+ *
+ * @template T
+ *
+ * @param (callable(Job) :T) $callback
+ *
+ * @return T
+ */
+function job(string $name, callable $callback): mixed
+{
+    return Container::get()->jobRegistry->run($name, $callback);
+}
+
+/**
+ * Returns the job the code runs in, if any: the one of job(), or the named
+ * function given to parallel().
+ */
+function get_job(): ?Job
+{
+    return Container::get()->jobRegistry->getCurrent();
 }
 
 /**
