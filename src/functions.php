@@ -14,6 +14,7 @@ use Castor\Exception\WaitFor\TimeoutReachedException;
 use Castor\Helper\CompressionMethod;
 use Castor\Helper\HasherHelper;
 use Castor\Helper\PathHelper;
+use Castor\Runner\PhpServer;
 use JoliCode\PhpOsHelper\OsHelper;
 use Monolog\Level;
 use Psr\Cache\CacheItemInterface;
@@ -1029,16 +1030,15 @@ function run_php(string $pharPath, array $arguments = [], ?Context $context = nu
 }
 
 /**
- * Serves a directory with the built-in web server of PHP, until it is stopped.
- * The URL is printed, unless a callback is given to receive it.
- *
- * @param (callable(string): void)|null $onStart
+ * Starts the built-in web server of PHP on a directory, and returns once it
+ * accepts requests. Call wait() on the server to serve until CTRL+C, or stop()
+ * when the task no longer needs it.
  */
-function serve_php(string $documentRoot, ?callable $onStart = null, ?Context $context = null): void
+function serve_php(string $documentRoot, ?Context $context = null): PhpServer
 {
-    Container::get()
+    return Container::get()
         ->phpServerRunner
-        ->serve($documentRoot, $onStart ?? static fn (string $url) => io()->writeln("URL: {$url}"), $context)
+        ->start($documentRoot, $context)
     ;
 }
 

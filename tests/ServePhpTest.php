@@ -3,7 +3,6 @@
 namespace Castor\Tests;
 
 use Castor\Tests\Helper\ServePhpTaskTrait;
-use PHPUnit\Framework\Attributes\TestWith;
 
 /**
  * With a compiled binary, see CompileCommandTest::testWithPhpCli().
@@ -12,12 +11,10 @@ class ServePhpTest extends TaskTestCase
 {
     use ServePhpTaskTrait;
 
-    #[TestWith(['web'])]
-    #[TestWith(['web-with-callback'])]
-    public function test(string $task): void
+    public function test(): void
     {
         $this->assertServesPhpAndCleansUp(
-            $this->getCommand([$task]),
+            $this->getCommand(['web']),
             __DIR__ . '/fixtures/valid/serve-php',
             [
                 'CASTOR_CACHE_DIR' => self::$castorCacheDir,
