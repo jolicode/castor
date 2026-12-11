@@ -28,7 +28,9 @@ ssh_run('ls -alh', host: 'server-1.example.com', context: context(quiet: true, t
 
 > [!NOTE]
 > The `quiet`, `allowFailure`, `notify` and `timeout` arguments of the `ssh_*()`
-> functions are deprecated: give these options to the context instead.
+> functions are deprecated: give these options to the context instead. A given
+> context is used as is, so set the four options to keep the previous behavior:
+> `context(quiet: true, allowFailure: false, notify: null, timeout: null)`.
 
 The `ssh_options` argument supports the following options:
 

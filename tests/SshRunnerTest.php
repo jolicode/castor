@@ -157,11 +157,24 @@ class SshRunnerTest extends TestCase
     #[IgnoreDeprecations]
     public function testTheDeprecatedArgumentsOverrideTheContext(): void
     {
-        $this->expectUserDeprecationMessage('Since jolicode/castor 1.10.0: Passing the "quiet", "timeout" argument(s) to ssh_run() is deprecated, pass them to the context instead: ssh_run(..., context: context(quiet: ..., timeout: ...)).');
+        $this->expectUserDeprecationMessage('Since jolicode/castor 1.10.0: Passing the "quiet", "timeout" argument(s) to ssh_run() is deprecated, pass them to the context instead: ssh_run(..., context: $context->with(quiet: ..., timeout: ...)).');
 
         $context = $this->runInContext(new Context(), new Context(quiet: false, timeout: 30), quiet: true, timeout: 10);
 
         $this->assertTrue($context->quiet);
+        $this->assertSame(10.0, $context->timeout);
+    }
+
+    #[IgnoreDeprecations]
+    public function testWithoutContextTheDeprecationSuggestsTheResetOptionsToo(): void
+    {
+        $this->expectUserDeprecationMessage('Since jolicode/castor 1.10.0: Passing the "quiet", "timeout" argument(s) to ssh_run() is deprecated, pass them to the context instead: ssh_run(..., context: context(quiet: ..., allowFailure: false, notify: null, timeout: ...)).');
+
+        $context = $this->runInContext(new Context(allowFailure: true, notify: true, timeout: 5), quiet: true, timeout: 10);
+
+        $this->assertTrue($context->quiet);
+        $this->assertFalse($context->allowFailure);
+        $this->assertNull($context->notify);
         $this->assertSame(10.0, $context->timeout);
     }
 

@@ -40,7 +40,7 @@ class ContextTest extends TestCase
 
     public function testWithAppliesTheOptionsLikeTheirWithers(): void
     {
-        $context = new Context(data: ['foo' => ['a' => 1]], environment: ['A' => 'a'], workingDirectory: '/tmp', timeout: 10);
+        $context = new Context(data: ['foo' => ['a' => 1]], environment: ['A' => 'a'], workingDirectory: '/tmp', timeout: 10, stdioInherited: false);
 
         $modified = $context->with(
             data: ['foo' => ['b' => 2]],
@@ -49,6 +49,7 @@ class ContextTest extends TestCase
             pty: false,
             quiet: true,
             notificationTitle: 'My App',
+            stdioInherited: true,
         );
 
         $this->assertNotSame($context, $modified);
@@ -58,6 +59,7 @@ class ContextTest extends TestCase
         $this->assertFalse($modified->pty);
         $this->assertTrue($modified->quiet);
         $this->assertSame('My App', $modified->notificationTitle);
+        $this->assertTrue($modified->stdioInherited);
         $this->assertSame(10.0, $modified->timeout);
         // The original context is left untouched
         $this->assertTrue($context->pty);

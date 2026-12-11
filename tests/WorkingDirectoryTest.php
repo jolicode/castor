@@ -63,7 +63,7 @@ class WorkingDirectoryTest extends TaskTestCase
         $process = $this->runTask(['cwd-with-deprecated-argument'], '{{ base }}/tests/fixtures/valid/working-directory');
 
         $this->assertSame(0, $process->getExitCode(), $process->getErrorOutput());
-        $this->assertStringContainsString('Passing the "workingDirectory" argument(s) to with() is deprecated, pass them to the context instead: with($callback, context: context(workingDirectory: ...)).', $process->getErrorOutput());
+        $this->assertStringContainsString('Passing the "workingDirectory" argument(s) to with() is deprecated, pass them to the context instead: with($callback, context: new Context()->with(workingDirectory: ...)).', $process->getErrorOutput());
         $this->assertSame(<<<'TXT'
             inside: sub
             inside run: sub

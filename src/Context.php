@@ -37,6 +37,7 @@ class Context implements \ArrayAccess
         'input',
         'supportsInteraction',
         'trappedSignals',
+        'stdioInherited',
     ];
 
     public readonly string $workingDirectory;
@@ -139,6 +140,7 @@ class Context implements \ArrayAccess
      * - string|\Stringable|resource|\Iterator<string>|null $input
      * - bool                                               $supportsInteraction
      * - int[]|null                                         $trappedSignals
+     * - bool                                               $stdioInherited
      *
      * @throws \InvalidArgumentException When an option is not named, or is unknown
      */
@@ -167,6 +169,7 @@ class Context implements \ArrayAccess
                 'input' => $context->withInput($value),
                 'supportsInteraction' => $context->withSupportsInteraction($value),
                 'trappedSignals' => $context->withTrappedSignals($value),
+                'stdioInherited' => $context->withStdioInherited($value),
                 default => throw new \InvalidArgumentException(\sprintf('The option "%s" of %s() does not exist. The available options are: "%s".', $name, __METHOD__, implode('", "', self::OPTIONS))),
             };
         }

@@ -68,8 +68,8 @@ the `environment` are merged with the existing ones, a relative
 `workingDirectory` is resolved from the current one, and `timeout: null`
 removes the timeout. The options are `data`, `environment`, `workingDirectory`,
 `tty`, `pty`, `timeout`, `quiet`, `allowFailure`, `notify`, `verbosityLevel`,
-`notificationTitle`, `verboseArguments`, `input`, `supportsInteraction` and
-`trappedSignals`.
+`notificationTitle`, `verboseArguments`, `input`, `supportsInteraction`,
+`trappedSignals` and `stdioInherited`.
 
 > [!NOTE]
 > The options must be named: their order is not part of the backward

@@ -576,11 +576,6 @@ function with(
         $initialContext = $contextRegistry->getCurrentContext();
     }
 
-    $context ??= new Context();
-    if (\is_string($context)) {
-        $context = $contextRegistry->get($context);
-    }
-
     $shortcuts = array_filter([
         'data' => $data,
         'environment' => $environment,
@@ -594,10 +589,23 @@ function with(
     ], static fn (mixed $value): bool => null !== $value);
 
     if ($shortcuts) {
-        trigger_deprecation('jolicode/castor', '1.10.0', \sprintf('Passing the "%s" argument(s) to with() is deprecated, pass them to the context instead: with($callback, context: context(%s)).', implode('", "', array_keys($shortcuts)), implode(', ', array_map(static fn (string $name): string => $name . ': ...', array_keys($shortcuts)))));
+        $options = implode(', ', array_map(static fn (string $name): string => $name . ': ...', array_keys($shortcuts)));
+        // The arguments modify the given context, or a new one, while context() starts from the current one
+        $replacement = match (true) {
+            null === $context => "new Context()->with({$options})",
+            \is_string($context) => \sprintf('context(%s, %s)', var_export($context, true), $options),
+            default => "\$context->with({$options})",
+        };
 
-        $context = $context->with(...$shortcuts);
+        trigger_deprecation('jolicode/castor', '1.10.0', \sprintf('Passing the "%s" argument(s) to with() is deprecated, pass them to the context instead: with($callback, context: %s).', implode('", "', array_keys($shortcuts)), $replacement));
     }
+
+    $context ??= new Context();
+    if (\is_string($context)) {
+        $context = $contextRegistry->get($context);
+    }
+
+    $context = $context->with(...$shortcuts);
 
     $contextRegistry->setCurrentContext($context);
 

@@ -117,7 +117,9 @@ function foo(): void
 > [!NOTE]
 > The `data`, `environment`, `workingDirectory`, `tty`, `pty`, `timeout`,
 > `quiet`, `allowFailure` and `notify` arguments of `with()` are deprecated:
-> give these options to the context instead.
+> give these options to the context instead. These arguments modified a new
+> context when no context was given, while `context()` starts from the current
+> one: use `new Context()->with(quiet: true)` to keep the previous behavior.
 
 ## The `#[AsContextGenerator()]` attribute
 
