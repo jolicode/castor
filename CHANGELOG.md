@@ -14,6 +14,7 @@
 * Add the `CASTOR_STDIO_INHERITED` environment variable, to inherit the standard streams in every context for the early adopters: `withStdioInherited()` and `withStdioInherited(false)` still decide for a context
 * Accept the options of the context in `context()`, to get a modified copy of the current or of a named context in one call: `run('ls', context: context(workingDirectory: 'app', pty: false))`. They are applied by the new `Context::with()` method, available on any context, and must be named
 * Add a `context` argument to `ssh_run()`, `ssh_upload()` and `ssh_download()`: their TTY and PTY are still always disabled
+* Support the parameters of a task typed with a backed enum: the value typed is turned into the matching case, the values of the cases are suggested by the shell completion and listed in the help
 
 ### Deprecations
 

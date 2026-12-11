@@ -22,6 +22,8 @@ use Castor\Helper\Slugger;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Command\SignalableCommandInterface;
 use Symfony\Component\Console\Completion\CompletionInput;
+use Symfony\Component\Console\Exception\InvalidArgumentException;
+use Symfony\Component\Console\Exception\InvalidOptionException;
 use Symfony\Component\Console\Exception\LogicException;
 use Symfony\Component\Console\Input\ArgvInput;
 use Symfony\Component\Console\Input\InputArgument;
@@ -149,6 +151,7 @@ class TaskCommand extends Command implements SignalableCommandInterface
             }
 
             $name = $this->setParameterName($parameter, $taskArgumentAttribute->name);
+            $enumClass = $this->getBackedEnumClass($parameter);
 
             try {
                 if ($taskArgumentAttribute instanceof AsArgument) {
@@ -164,9 +167,9 @@ class TaskCommand extends Command implements SignalableCommandInterface
                     $this->addArgument(
                         $name,
                         $mode,
-                        $taskArgumentAttribute->description,
-                        $parameter->isOptional() ? $parameter->getDefaultValue() : ($isArgsAfterOptionEnd ? [] : null),
-                        $this->getSuggestedValues($taskArgumentAttribute),
+                        $this->getParameterDescription($taskArgumentAttribute->description, $enumClass),
+                        $parameter->isOptional() ? $this->getDefaultValue($parameter) : ($isArgsAfterOptionEnd ? [] : null),
+                        $this->getSuggestedValues($taskArgumentAttribute, $enumClass),
                     );
                 } elseif ($taskArgumentAttribute instanceof AsOption) {
                     if ('verbose' === $name) {
@@ -174,13 +177,16 @@ class TaskCommand extends Command implements SignalableCommandInterface
                     }
 
                     $mode = $taskArgumentAttribute->mode;
-                    $defaultValue = $parameter->isOptional() ? $parameter->getDefaultValue() : null;
+                    $defaultValue = $parameter->isOptional() ? $this->getDefaultValue($parameter) : null;
 
                     if (!$mode) {
                         if (($type = $parameter->getType()) instanceof \ReflectionNamedType && 'bool' === $type->getName()) {
                             $mode |= InputOption::VALUE_NONE;
                             // Fix Symfony limitation: "Cannot set a default value when using InputOption::VALUE_NONE mode.
                             $defaultValue = null;
+                        } elseif ($enumClass) {
+                            // An enum option without a value would be null, which is never a case of the enum
+                            $mode = InputOption::VALUE_REQUIRED;
                         } else {
                             $mode = InputOption::VALUE_OPTIONAL;
                         }
@@ -190,9 +196,9 @@ class TaskCommand extends Command implements SignalableCommandInterface
                         $name,
                         $taskArgumentAttribute->shortcut,
                         $mode,
-                        $taskArgumentAttribute->description,
+                        $this->getParameterDescription($taskArgumentAttribute->description, $enumClass),
                         $defaultValue,
-                        $this->getSuggestedValues($taskArgumentAttribute),
+                        $this->getSuggestedValues($taskArgumentAttribute, $enumClass),
                     );
                 }
             } catch (LogicException $e) {
@@ -219,12 +225,12 @@ class TaskCommand extends Command implements SignalableCommandInterface
 
             $name = $this->getParameterName($parameter);
             if ($input->hasArgument($name)) {
-                $args[] = $input->getArgument($name);
+                $args[] = $this->getArgumentValue($input, $parameter, $name);
 
                 continue;
             }
 
-            $args[] = $input->getOption($name);
+            $args[] = $this->getOptionValue($input, $parameter, $name);
         }
 
         try {
@@ -331,10 +337,103 @@ class TaskCommand extends Command implements SignalableCommandInterface
         return $this->argumentsMap[$parameter->getName()];
     }
 
+    private function getArgumentValue(InputInterface $input, \ReflectionParameter $parameter, string $name): mixed
+    {
+        $value = $input->getArgument($name);
+        $enumClass = $this->getBackedEnumClass($parameter);
+
+        // null is passed as is, to a nullable parameter
+        if (!$enumClass || null === $value) {
+            return $value;
+        }
+
+        return $this->getEnumCase($enumClass, $value)
+            ?? throw new InvalidArgumentException(\sprintf('The value "%s" is not valid for the "%s" argument. Supported values are "%s".', $value, $name, implode('", "', $this->getEnumValues($enumClass))));
+    }
+
+    private function getOptionValue(InputInterface $input, \ReflectionParameter $parameter, string $name): mixed
+    {
+        $value = $input->getOption($name);
+        $enumClass = $this->getBackedEnumClass($parameter);
+
+        // null is passed as is, to a nullable parameter
+        if (!$enumClass || null === $value) {
+            return $value;
+        }
+
+        return $this->getEnumCase($enumClass, $value)
+            ?? throw new InvalidOptionException(\sprintf('The value "%s" is not valid for the "%s" option. Supported values are "%s".', $value, $name, implode('", "', $this->getEnumValues($enumClass))));
+    }
+
     /**
+     * @return class-string<\BackedEnum>|null
+     */
+    private function getBackedEnumClass(\ReflectionParameter $parameter): ?string
+    {
+        $type = $parameter->getType();
+
+        if (!$type instanceof \ReflectionNamedType || $type->isBuiltin() || !is_subclass_of($type->getName(), \BackedEnum::class)) {
+            return null;
+        }
+
+        return $type->getName();
+    }
+
+    /**
+     * @param class-string<\BackedEnum> $enumClass
+     *
+     * @return list<string>
+     */
+    private function getEnumValues(string $enumClass): array
+    {
+        return array_map(static fn (\BackedEnum $case): string => (string) $case->value, $enumClass::cases());
+    }
+
+    /**
+     * @param class-string<\BackedEnum> $enumClass
+     */
+    private function getEnumCase(string $enumClass, mixed $value): ?\BackedEnum
+    {
+        if (!\is_scalar($value)) {
+            return null;
+        }
+
+        // The values are compared as strings: the typed values are strings, even
+        // for an int-backed enum, and the default value is the one of the case
+        foreach ($enumClass::cases() as $case) {
+            if ((string) $case->value === (string) $value) {
+                return $case;
+            }
+        }
+
+        return null;
+    }
+
+    private function getDefaultValue(\ReflectionParameter $parameter): mixed
+    {
+        $defaultValue = $parameter->getDefaultValue();
+
+        return $defaultValue instanceof \BackedEnum ? $defaultValue->value : $defaultValue;
+    }
+
+    /**
+     * @param class-string<\BackedEnum>|null $enumClass
+     */
+    private function getParameterDescription(string $description, ?string $enumClass): string
+    {
+        if (!$enumClass) {
+            return $description;
+        }
+
+        return ltrim(\sprintf('%s [possible values: %s]', $description, implode(', ', $this->getEnumValues($enumClass))));
+    }
+
+    /**
+     * @param class-string<\BackedEnum>|null $enumClass
+     *
      * @return array<string>|\Closure
      */
-    private function getSuggestedValues(AsArgument|AsOption $attribute): array|\Closure
+    private function getSuggestedValues(AsArgument|AsOption $attribute, ?string $enumClass): array|\Closure
     {
         if ($attribute instanceof AsPathArgument || $attribute instanceof AsPathOption) {
             $directory = $attribute->directory;
@@ -391,7 +490,7 @@ class TaskCommand extends Command implements SignalableCommandInterface
         }
 
         if (!$attribute->autocomplete) {
-            return [];
+            return $enumClass ? $this->getEnumValues($enumClass) : [];
         }
 
         if (\is_array($attribute->autocomplete)) {

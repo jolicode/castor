@@ -48,6 +48,10 @@ class AutocompleteTest extends TaskTestCase
         yield [task_with_autocomplete(...), ['d', 'e', 'f']];
         yield [task_with_autocomplete_filtered(...), ['foo', 'bar', 'baz']];
         yield [task_with_autocomplete_filtered(...), ['bar', 'baz'], 'ba'];
+        yield [task_with_enum_argument(...), ['dev', 'prod']];
+        yield [task_with_int_enum_argument(...), ['1', '2']];
+        yield [task_with_enum_option(...), ['dev', 'prod'], '--environment='];
+        yield [task_with_enum_argument_and_autocomplete(...), ['a', 'b']];
     }
 
     #[DataProvider('providePathCompletionTests')]
@@ -178,6 +182,36 @@ function complete_filtered(CompletionInput $input): array
         'bar',
         'baz',
     ], static fn (string $value) => str_starts_with($value, $input->getCompletionValue()));
+}
+
+enum Environment: string
+{
+    case Dev = 'dev';
+    case Prod = 'prod';
+}
+
+enum Level: int
+{
+    case Low = 1;
+    case High = 2;
+}
+
+function task_with_enum_argument(Environment $environment): void
+{
+}
+
+function task_with_int_enum_argument(Level $level): void
+{
+}
+
+function task_with_enum_option(?Environment $environment = null): void
+{
+}
+
+function task_with_enum_argument_and_autocomplete(
+    #[AsArgument(autocomplete: ['a', 'b'])]
+    Environment $environment,
+): void {
 }
 
 function task_with_path_argument(
