@@ -26,6 +26,17 @@ The function receives its job. Anywhere in the code it runs, `get_job()`
 returns it too: it returns the job the code runs in, or `null` outside of a
 job.
 
+Its `setStatus()` method sets a text shown next to the name of the job: what
+the job is doing, then what it did once it is finished.
+
+```text
+✔ install  0.9s
+⠹ test     running  0.3s
+```
+
+When the lines are prefixed, the status is only printed with the outcome of
+the job: `[test] ✔ Done in 0.3s: all tests passed`.
+
 Several calls to `job()` with the same name run in the same job: its output is
 shown together, and the duration of the job is the total of the time it ran.
 

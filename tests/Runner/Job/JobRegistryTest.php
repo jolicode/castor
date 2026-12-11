@@ -143,6 +143,27 @@ class JobRegistryTest extends TestCase
             TXT, preg_replace('{\d+\.\ds}', 'X.Xs', $this->output->fetch()));
     }
 
+    public function testTheStatusIsPrintedWithTheOutcomeOfTheJob(): void
+    {
+        $jobRegistry = $this->createRegistry();
+
+        try {
+            $jobRegistry->run('web', static function ($job): void {
+                $job->setStatus('upgrading');
+                $job->output->writeln('Upgrading');
+                $job->setStatus('<info>upgraded</info>');
+            });
+        } finally {
+            $jobRegistry->stop();
+        }
+
+        $this->assertSame(<<<'TXT'
+            [web] Upgrading
+            [web] ✔ Done in X.Xs: <info>upgraded</info>
+
+            TXT, preg_replace('{\d+\.\ds}', 'X.Xs', $this->output->fetch()));
+    }
+
     public function testAFailedJobIsSummarized(): void
     {
         $jobRegistry = $this->createRegistry();

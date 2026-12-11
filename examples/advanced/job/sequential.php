@@ -19,10 +19,13 @@ function sequential(bool $fail = false): void
         run('sleep 0.3; echo "Resolving dependencies"; sleep 0.3; echo "Installed 42 packages"');
     });
 
-    // The function receives its job
+    // The function receives its job, and sets the status shown next to its
+    // name
     job('test', static function (Job $job) use ($fail): void {
+        $job->setStatus('running');
         io()->writeln("Running the test suite in the job \"{$job->name}\"");
         run_tests($fail);
+        $job->setStatus('all tests passed');
     });
 
     // A job can run again: its output is shown with the one of its first run

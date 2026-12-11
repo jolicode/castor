@@ -72,6 +72,31 @@ class TuiJobDisplayTest extends TestCase
         $this->assertMatchesRegularExpression('{^✔ install  \d+\.\ds\n✔ build    \d+\.\ds$}u', $this->getScreen($stream));
     }
 
+    public function testTheStatusIsShownNextToTheNameOfTheJob(): void
+    {
+        $stream = $this->openStream();
+        $output = new StreamOutput($stream, decorated: true);
+        $display = new TuiJobDisplay($output);
+        $web = $this->addJob($display, $output, 'web');
+        $db = $this->addJob($display, $output, 'db');
+
+        try {
+            $web->setStatus('upgrading');
+            $db->setStatus("on\nseveral lines\n");
+            $display->tick();
+
+            $this->assertMatchesRegularExpression('{^\S web  upgrading  \d+\.\ds\n\S db   on several lines  \d+\.\ds$}u', $this->getScreen($stream));
+
+            $web->setStatus('upgraded');
+        } finally {
+            $this->endJob($display, $web);
+            $this->endJob($display, $db);
+            $display->stop();
+        }
+
+        $this->assertMatchesRegularExpression('{^✔ web  upgraded  \d+\.\ds\n}u', $this->getScreen($stream));
+    }
+
     /**
      * The blocks of the finished jobs are left above the output.
      */

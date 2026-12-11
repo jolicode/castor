@@ -132,7 +132,7 @@ final class TuiJobDisplay implements JobDisplayInterface
                 continue;
             }
 
-            $block['loader']->setMessage(\sprintf('%s  %.1fs', $this->nameColumn->format($name), $job->getDuration()));
+            $block['loader']->setMessage($this->formatMessage($job, \sprintf('%.1fs', $job->getDuration())));
             $block['log']->setText($this->formatLastLines($job));
         }
 
@@ -274,7 +274,7 @@ final class TuiJobDisplay implements JobDisplayInterface
         $loader->removeStyleClass('succeeded')->removeStyleClass('failed');
 
         if ($job->isRunning()) {
-            $loader->setMessage("{$this->nameColumn->format($name)}  {$duration}s");
+            $loader->setMessage($this->formatMessage($job, "{$duration}s"));
             $log->setText($this->formatLastLines($job));
             $loader->start();
 
@@ -284,17 +284,27 @@ final class TuiJobDisplay implements JobDisplayInterface
         if ($job->hasFailed()) {
             $loader->addStyleClass('failed');
             $loader->setFinishedIndicator('✘');
-            $loader->setMessage("{$this->nameColumn->format($name)}  failed after {$duration}s");
+            $loader->setMessage($this->formatMessage($job, "failed after {$duration}s"));
             // The last lines of a failure usually hold the error
             $log->setText($this->formatLastLines($job));
         } else {
             $loader->addStyleClass('succeeded');
             $loader->setFinishedIndicator('✔');
-            $loader->setMessage("{$this->nameColumn->format($name)}  {$duration}s");
+            $loader->setMessage($this->formatMessage($job, "{$duration}s"));
             $log->setText('');
         }
 
         $loader->stop();
+    }
+
+    /**
+     * The name of the job, its status if any, then the given text.
+     */
+    private function formatMessage(Job $job, string $text): string
+    {
+        $status = '' === $job->status ? '' : "{$job->status}  ";
+
+        return "{$this->nameColumn->format($job->name)}  {$status}{$text}";
     }
 
     private function startTui(): Tui

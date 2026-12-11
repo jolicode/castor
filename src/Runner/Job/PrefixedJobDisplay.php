@@ -87,11 +87,14 @@ final class PrefixedJobDisplay implements JobDisplayInterface
     private function formatStatus(Job $job): string
     {
         $duration = number_format($job->getDuration(), 1);
+        // Only printed with the outcome of the job: each of its changes would
+        // flood the lines of the job
+        $status = '' === $job->status ? '' : ': ' . OutputFormatter::escape($job->status);
 
         return match (true) {
-            $job->hasFailed() => "<fg=red>✘ Failed after {$duration}s</>",
-            $job->isRunning() => "<fg=yellow>Running for {$duration}s</>",
-            default => "<fg=green>✔ Done in {$duration}s</>",
+            $job->hasFailed() => "<fg=red>✘ Failed after {$duration}s{$status}</>",
+            $job->isRunning() => "<fg=yellow>Running for {$duration}s{$status}</>",
+            default => "<fg=green>✔ Done in {$duration}s{$status}</>",
         };
     }
 }
