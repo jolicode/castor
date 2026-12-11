@@ -2,6 +2,7 @@
 
 namespace Castor\Runner;
 
+use Castor\Context;
 use Castor\ContextRegistry;
 use Spatie\Ssh\Ssh;
 use Symfony\Component\Process\Process;
@@ -21,6 +22,16 @@ use Symfony\Component\Process\Process;
  */
 final readonly class SshRunner
 {
+    /**
+     * The options of the current context reset when no context is given.
+     */
+    private const RESET_OPTIONS = [
+        'quiet' => false,
+        'allowFailure' => false,
+        'notify' => null,
+        'timeout' => null,
+    ];
+
     public function __construct(
         private ProcessRunner $processRunner,
         private ContextRegistry $contextRegistry,
@@ -39,6 +50,7 @@ final readonly class SshRunner
         ?bool $notify = null,
         ?float $timeout = null,
         ?callable $callback = null,
+        ?Context $context = null,
     ): Process {
         $ssh = $this->buildSsh($host, $user, $sshOptions);
 
@@ -46,7 +58,7 @@ final readonly class SshRunner
             $command = \sprintf('cd %s && %s', self::quotePath($path), $command);
         }
 
-        return $this->run($ssh->getExecuteCommand($command), $quiet, $allowFailure, $notify, $timeout, $callback);
+        return $this->run('ssh_run', $ssh->getExecuteCommand($command), $context, $quiet, $allowFailure, $notify, $timeout, $callback);
     }
 
     /** @phpstan-param SshOptions $sshOptions */
@@ -61,10 +73,11 @@ final readonly class SshRunner
         ?bool $notify = null,
         ?float $timeout = null,
         ?callable $callback = null,
+        ?Context $context = null,
     ): Process {
         $ssh = $this->buildSsh($host, $user, $sshOptions);
 
-        return $this->run($ssh->getUploadCommand($sourcePath, $destinationPath), $quiet, $allowFailure, $notify, $timeout, $callback);
+        return $this->run('ssh_upload', $ssh->getUploadCommand($sourcePath, $destinationPath), $context, $quiet, $allowFailure, $notify, $timeout, $callback);
     }
 
     /** @phpstan-param SshOptions $sshOptions */
@@ -79,33 +92,70 @@ final readonly class SshRunner
         ?bool $notify = null,
         ?float $timeout = null,
         ?callable $callback = null,
+        ?Context $context = null,
     ): Process {
         $ssh = $this->buildSsh($host, $user, $sshOptions);
 
-        return $this->run($ssh->getDownloadCommand($sourcePath, $destinationPath), $quiet, $allowFailure, $notify, $timeout, $callback);
+        return $this->run('ssh_download', $ssh->getDownloadCommand($sourcePath, $destinationPath), $context, $quiet, $allowFailure, $notify, $timeout, $callback);
     }
 
+    /**
+     * Without a context, the command runs in the current one, with the
+     * RESET_OPTIONS, as it always has. The SSH client handles the terminal:
+     * the TTY and the PTY are always disabled.
+     */
     private function run(
+        string $function,
         string $command,
+        ?Context $context,
         ?bool $quiet = null,
         ?bool $allowFailure = null,
         ?bool $notify = null,
         ?float $timeout = null,
         ?callable $callback = null,
     ): Process {
+        $shortcuts = array_filter([
+            'quiet' => $quiet,
+            'allowFailure' => $allowFailure,
+            'notify' => $notify,
+            'timeout' => $timeout,
+        ], static fn (mixed $value): bool => null !== $value);
+
+        if ($shortcuts) {
+            trigger_deprecation('jolicode/castor', '1.10.0', \sprintf('Passing the "%s" argument(s) to %s() is deprecated, pass them to the context instead: %2$s(..., context: %s).', implode('", "', array_keys($shortcuts)), $function, $this->getReplacementContext($context, $shortcuts)));
+        }
+
+        $context ??= $this->contextRegistry->getCurrentContext()->with(...self::RESET_OPTIONS);
+        $context = $context->with(...$shortcuts);
+
         return $this->processRunner->run(
             $command,
-            context: $this->contextRegistry
-                          ->getCurrentContext()
-                          ->withPty(false)
-                          ->withTty(false)
-                          ->withEnvironment([])
-                          ->withQuiet($quiet ?? false)
-                          ->withAllowFailure($allowFailure ?? false)
-                          ->withNotify($notify)
-                          ->withTimeout($timeout),
+            context: $context
+                ->withPty(false)
+                ->withTty(false)
+                ->withEnvironment([]),
             callback: $callback,
         );
+    }
+
+    /**
+     * The context to give instead of the deprecated arguments: a given context
+     * is used as is, so without one, the reset options must be set as well.
+     *
+     * @param array<string, bool|float> $shortcuts
+     */
+    private function getReplacementContext(?Context $context, array $shortcuts): string
+    {
+        if ($context) {
+            return \sprintf('$context->with(%s)', implode(', ', array_map(static fn (string $name): string => $name . ': ...', array_keys($shortcuts))));
+        }
+
+        $options = [];
+        foreach (self::RESET_OPTIONS as $name => $value) {
+            $options[] = $name . ': ' . (\array_key_exists($name, $shortcuts) ? '...' : strtolower(var_export($value, true)));
+        }
+
+        return \sprintf('context(%s)', implode(', ', $options));
     }
 
     /**
