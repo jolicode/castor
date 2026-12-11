@@ -1,0 +1,41 @@
+LLM CLIs
+--------
+
+ -------------- ----------------------------------------------- -------------- --------------
+  CLI            Status                                          Model option   Agent option
+ -------------- ----------------------------------------------- -------------- --------------
+  claude         installed (/home/joelwurtz/.local/bin/claude)   --model        --agent
+  codex          not installed                                   --model
+  opencode       not installed                                   --model        --agent
+  gemini         not installed                                   --model
+  copilot        not installed                                   --model        --agent
+  cursor-agent   not installed                                   --model
+  amp            not installed
+  crush          not installed
+  qwen           not installed                                   --model
+  llm            not installed                                   --model
+  vibe           not installed                                                  --agent
+ -------------- ----------------------------------------------- -------------- --------------
+
+Configuration
+-------------
+
+ --------------------------------- ---------
+  Source                            Value
+ --------------------------------- ---------
+  CASTOR_LLM environment variable   not set
+  Configuration of the project      not set
+  Global configuration              not set
+  Default                           choose
+ --------------------------------- ---------
+
+ Castor will let you choose the LLM CLI at each run, from the default.
+
+ Run "castor castor:llm:configure" to change it, or set the CASTOR_LLM environment variable for a single run.
+
+Test
+----
+
+ [ERROR] Castor needs you to choose the LLM CLI (from the default), but the run is not interactive. Set the CASTOR_LLM
+         environment variable to the CLI to use, or run "castor castor:llm:configure".
+
