@@ -18,7 +18,8 @@ use Symfony\Component\DependencyInjection\Attribute\Exclude;
 class Context implements \ArrayAccess
 {
     /**
-     * The options with() accepts: each one is applied by its with*() method.
+     * The options with() accepts, listed in its error messages. Keep in sync
+     * with the match of with().
      */
     private const OPTIONS = [
         'data',
@@ -150,11 +151,24 @@ class Context implements \ArrayAccess
                 throw new \InvalidArgumentException(\sprintf('The options of %s() must be named, like "pty: false". The available options are: "%s".', __METHOD__, implode('", "', self::OPTIONS)));
             }
 
-            if (!\in_array($name, self::OPTIONS, true)) {
-                throw new \InvalidArgumentException(\sprintf('The option "%s" of %s() does not exist. The available options are: "%s".', $name, __METHOD__, implode('", "', self::OPTIONS)));
-            }
-
-            $context = $context->{'with' . ucfirst($name)}($value);
+            $context = match ($name) {
+                'data' => $context->withData($value),
+                'environment' => $context->withEnvironment($value),
+                'workingDirectory' => $context->withWorkingDirectory($value),
+                'tty' => $context->withTty($value),
+                'pty' => $context->withPty($value),
+                'timeout' => $context->withTimeout($value),
+                'quiet' => $context->withQuiet($value),
+                'allowFailure' => $context->withAllowFailure($value),
+                'notify' => $context->withNotify($value),
+                'verbosityLevel' => $context->withVerbosityLevel($value),
+                'notificationTitle' => $context->withNotificationTitle($value),
+                'verboseArguments' => $context->withVerboseArguments($value),
+                'input' => $context->withInput($value),
+                'supportsInteraction' => $context->withSupportsInteraction($value),
+                'trappedSignals' => $context->withTrappedSignals($value),
+                default => throw new \InvalidArgumentException(\sprintf('The option "%s" of %s() does not exist. The available options are: "%s".', $name, __METHOD__, implode('", "', self::OPTIONS))),
+            };
         }
 
         return $context;
