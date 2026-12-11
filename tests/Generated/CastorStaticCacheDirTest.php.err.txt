@@ -1,0 +1,7 @@
+In castor.php line XXXX:
+
+  Unknown target "FIXME(target)", expected one of "linux-amd64", "linux-arm64", "darwin-amd64", "darwin-arm64", "windows-amd64".
+
+
+castor:static:cache-dir <target>
+

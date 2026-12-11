@@ -1,0 +1,10 @@
+[install] Resolving dependencies
+[install] Installed 42 packages
+[install] ✔ Done in X.Xs
+[test]    Running the test suite in the job "test"
+[test]    Still in the job "test"
+[test]    Test 1: OK
+[test]    ✘ Failed after X.Xs: running
+
+[install] ✔ Done in X.Xs
+[test]    ✘ Failed after X.Xs: running
