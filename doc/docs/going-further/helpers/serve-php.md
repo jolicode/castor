@@ -10,32 +10,31 @@ This document explains how to start a web server from a task.
 
 ## The `serve_php()` function
 
-The `serve_php()` function serves a directory with the [built-in web
-server](https://www.php.net/manual/en/features.commandline.webserver.php) of PHP,
-until you stop it with CTRL+C. The system picks a free port, and Castor prints
-the URL:
+The `serve_php()` function starts the [built-in web
+server](https://www.php.net/manual/en/features.commandline.webserver.php) of PHP
+on a directory, and returns once it accepts requests. The system picks a free
+port, given by the `url` property of the server. Call `wait()` to serve until
+CTRL+C, which stops the server but not the task:
 
 ```php
 #[AsTask()]
 function web(): void
 {
-    serve_php(__DIR__ . '/web');
+    $server = serve_php(__DIR__ . '/web');
+    open($server->url);
+    $server->wait();
 }
 ```
 
-To do something else with the URL, pass a callback. It replaces the message, and
-runs once the server is started:
-
-```php
-#[AsTask()]
-function web(): void
-{
-    serve_php(__DIR__ . '/web', open(...));
-}
-```
+To use the server while the task does something else, call `stop()` when the
+task no longer needs it. The server also stops when the task ends, or when the
+`$server` variable is gone: keep it while the server is needed.
 
 The server runs 4 workers, so a slow request does not block the others. Windows
 does not support them.
+
+The `$context` parameter gives the working directory and the environment of the
+server: the pages read its environment variables with `getenv()`.
 
 > [!WARNING]
 > The built-in web server is meant for local use. It only listens on

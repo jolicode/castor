@@ -4,21 +4,15 @@
 
 use Castor\Attribute\AsTask;
 
-use function Castor\run;
+use function Castor\io;
 use function Castor\serve_php;
 
 #[AsTask(description: 'Start the web interface and print its URL')]
 function web(): void
 {
-    serve_php(__DIR__ . '/web');
-}
-
-#[AsTask]
-function web_with_callback(): void
-{
-    serve_php(__DIR__ . '/web', static function (string $url): void {
-        run(['echo', "URL: {$url}"]);
-    });
+    $server = serve_php(__DIR__ . '/web');
+    io()->writeln("URL: {$server->url}");
+    $server->wait();
 }
 
 #[AsTask]

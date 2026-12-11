@@ -4,7 +4,7 @@
 
 ### Features
 
-* Add a `serve_php()` function to start the built-in web server of PHP from a task
+* Add a `serve_php()` function to start the built-in web server of PHP from a task: it returns the server, to serve until CTRL+C with `wait()`, or to use it while the task does something else
 * Add a `--php-cli` option to `castor compile` to embed a PHP CLI in the binary, so `serve_php()` works without PHP installed
 * Load the tasks, contexts and listeners of the files a package autoloads when it is imported or mounted, so a package no longer needs a `castor.php` file, even to be mounted
 * Load the tasks, contexts and listeners of the files a package autoloads as soon as a project requires it when its `composer.json` file sets `extra.castor.expose-without-import` to `true`
