@@ -5,13 +5,17 @@
 use Castor\Attribute\AsTask;
 
 use function Castor\context;
+use function Castor\finder;
 use function Castor\import;
 use function Castor\io;
 use function Castor\mount;
 use function Castor\run;
 use function Castor\with;
 
-import(__DIR__ . '/examples');
+// The pages of the web examples run in the web server of PHP, not in Castor
+foreach (finder()->files()->in(__DIR__ . '/examples')->name('*.php')->notPath('serve_php/wizard/') as $file) {
+    import($file->getPathname());
+}
 import(__DIR__ . '/tools/docker/castor.php');
 import(__DIR__ . '/tools/markdown/castor.php');
 import(__DIR__ . '/tools/doc/castor.php');

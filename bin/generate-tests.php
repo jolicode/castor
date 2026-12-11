@@ -133,9 +133,11 @@ $taskFilterList = [
     'remote-import:remote-tasks',
     'run:ls',
     'run:run-parallel',
+    'serve-php:wizard',
     'slug:slugify',
     'symfony:greet',
     'symfony:hello',
+    'wait-for:http-request',
     // Imported tasks
     'pyrech:hello-example',
     'pyrech:foobar',

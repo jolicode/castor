@@ -5,11 +5,15 @@ namespace Castor\Tests\Helper;
 use Castor\Context;
 use Castor\ContextRegistry;
 use Castor\Helper\Waiter;
+use Castor\Runner\PhpServerRunner;
 use Castor\Runner\ProcessRunner;
+use Castor\Runner\SignalTrapper;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\NullLogger;
 use Symfony\Component\Console\Input\ArrayInput;
 use Symfony\Component\Console\Output\NullOutput;
 use Symfony\Component\Console\Style\SymfonyStyle;
+use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\Process\ExecutableFinder;
 
@@ -40,7 +44,9 @@ class WaiterTest extends TestCase
         $contextRegistry = $this->createStub(ContextRegistry::class);
         $contextRegistry->method('getCurrentContext')->willReturn(new Context());
 
-        $waiter = new Waiter(new MockHttpClient(), $processRunner, $contextRegistry);
+        $phpServerRunner = new PhpServerRunner($contextRegistry, new Filesystem(), new SignalTrapper(new NullLogger()));
+
+        $waiter = new Waiter(new MockHttpClient(), $processRunner, $phpServerRunner, $contextRegistry);
         $waiter->waitForDockerContainer(new SymfonyStyle(new ArrayInput([]), new NullOutput()), 'db; touch /tmp/pwned', quiet: true);
 
         $this->assertSame([
