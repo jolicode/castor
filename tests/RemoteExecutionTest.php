@@ -33,13 +33,13 @@ class RemoteExecutionTest extends TaskTestCase
 
     public function testVersion(): void
     {
-        $process = $this->runTask(['execute', 'composer/composer:2.10.*@composer', '-v']);
+        $process = $this->runTask(['execute', 'composer/composer:2.11.*@composer', '-v']);
 
         if (0 !== $process->getExitCode()) {
             throw new ProcessFailedException($process);
         }
 
-        $this->assertStringContainsString('Installing composer/composer (2.10', $process->getErrorOutput());
-        $this->assertStringContainsString('Composer version 2.10', OutputCleaner::stripAnsi($process->getOutput()));
+        $this->assertStringContainsString('Installing composer/composer (2.11', $process->getErrorOutput());
+        $this->assertStringContainsString('Composer version 2.11', OutputCleaner::stripAnsi($process->getOutput()));
     }
 }
