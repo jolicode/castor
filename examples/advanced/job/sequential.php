@@ -22,7 +22,7 @@ function sequential(bool $fail = false): void
     // The function receives its job, and sets the status shown next to its
     // name
     job('test', static function (Job $job) use ($fail): void {
-        $job->setStatus('running');
+        $job->setStatus('running the test suite');
         io()->writeln("Running the test suite in the job \"{$job->name}\"");
         run_tests($fail);
         $job->setStatus('all tests passed');

@@ -284,7 +284,9 @@ final class TuiJobDisplay implements JobDisplayInterface
         if ($job->hasFailed()) {
             $loader->addStyleClass('failed');
             $loader->setFinishedIndicator('✘');
-            $loader->setMessage($this->formatMessage($job, "failed after {$duration}s"));
+            // The status is what the job was doing when it failed
+            $failure = '' === $job->status ? "failed after {$duration}s" : "failed during \"{$job->status}\" after {$duration}s";
+            $loader->setMessage("{$this->nameColumn->format($job->name)}  {$failure}");
             // The last lines of a failure usually hold the error
             $log->setText($this->formatLastLines($job));
         } else {

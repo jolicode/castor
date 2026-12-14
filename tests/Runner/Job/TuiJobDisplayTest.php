@@ -97,6 +97,24 @@ class TuiJobDisplayTest extends TestCase
         $this->assertMatchesRegularExpression('{^✔ web  upgraded  \d+\.\ds\n}u', $this->getScreen($stream));
     }
 
+    public function testAFailedJobShowsWhatItWasDoing(): void
+    {
+        $stream = $this->openStream();
+        $output = new StreamOutput($stream, decorated: true);
+        $display = new TuiJobDisplay($output);
+        $test = $this->addJob($display, $output, 'test');
+        $lint = $this->addJob($display, $output, 'lint');
+
+        $test->setStatus('running the test suite');
+        $test->end(new \RuntimeException('boom'));
+        $display->update($test);
+        $lint->end(new \RuntimeException('boom'));
+        $display->update($lint);
+        $display->stop();
+
+        $this->assertMatchesRegularExpression('{^✘ test  failed during "running the test suite" after \d+\.\ds\n✘ lint  failed after \d+\.\ds$}mu', $this->getScreen($stream));
+    }
+
     /**
      * The blocks of the finished jobs are left above the output.
      */

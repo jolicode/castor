@@ -164,6 +164,24 @@ class JobRegistryTest extends TestCase
             TXT, preg_replace('{\d+\.\ds}', 'X.Xs', $this->output->fetch()));
     }
 
+    public function testAFailedJobPrintsWhatItWasDoing(): void
+    {
+        $jobRegistry = $this->createRegistry();
+        $test = $jobRegistry->get('test');
+
+        $jobRegistry->begin($test);
+        $test->setStatus('running <info>the test suite</info>');
+        $jobRegistry->end($test, new \RuntimeException('boom'));
+        $jobRegistry->stop();
+
+        $this->assertSame(<<<'TXT'
+            [test] ✘ Failed during "running <info>the test suite</info>" after X.Xs
+
+            [test] ✘ Failed during "running <info>the test suite</info>" after X.Xs
+
+            TXT, preg_replace('{\d+\.\ds}', 'X.Xs', $this->output->fetch()));
+    }
+
     public function testAFailedJobIsSummarized(): void
     {
         $jobRegistry = $this->createRegistry();

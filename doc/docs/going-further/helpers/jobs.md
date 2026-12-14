@@ -31,11 +31,15 @@ the job is doing, then what it did once it is finished.
 
 ```text
 ✔ install  0.9s
-⠹ test     running  0.3s
+⠹ test     running the test suite  0.3s
 ```
 
+When the job fails, its status tells what it was doing:
+`✘ test  failed during "running the test suite" after 0.3s`.
+
 When the lines are prefixed, the status is only printed with the outcome of
-the job: `[test] ✔ Done in 0.3s: all tests passed`.
+the job: `[test] ✔ Done in 0.3s: all tests passed`, or
+`[test] ✘ Failed during "running the test suite" after 0.3s`.
 
 Several calls to `job()` with the same name run in the same job: its output is
 shown together, and the duration of the job is the total of the time it ran.
@@ -59,7 +63,7 @@ jobs is printed, with their error:
 
 ```text
 ✔ install  0.9s
-✘ test     failed after 0.3s
+✘ test     failed during "running the test suite" after 0.3s
     Running the test suite
     Test 1: OK
     Test 2: KO
@@ -90,10 +94,10 @@ summary of the jobs comes at the end when one of them failed:
 [test]    Running the test suite
 [test]    Test 1: OK
 [test]    Test 2: KO
-[test]    ✘ Failed after 0.3s
+[test]    ✘ Failed during "running the test suite" after 0.3s
 
 [install] ✔ Done in 0.6s
-[test]    ✘ Failed after 0.3s
+[test]    ✘ Failed during "running the test suite" after 0.3s
 ```
 
 ## What happens inside a job

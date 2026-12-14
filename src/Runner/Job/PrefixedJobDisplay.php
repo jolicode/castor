@@ -90,9 +90,11 @@ final class PrefixedJobDisplay implements JobDisplayInterface
         // Only printed with the outcome of the job: each of its changes would
         // flood the lines of the job
         $status = '' === $job->status ? '' : ': ' . OutputFormatter::escape($job->status);
+        // The status is what the job was doing when it failed
+        $failure = '' === $job->status ? '' : ' during "' . OutputFormatter::escape($job->status) . '"';
 
         return match (true) {
-            $job->hasFailed() => "<fg=red>✘ Failed after {$duration}s{$status}</>",
+            $job->hasFailed() => "<fg=red>✘ Failed{$failure} after {$duration}s</>",
             $job->isRunning() => "<fg=yellow>Running for {$duration}s{$status}</>",
             default => "<fg=green>✔ Done in {$duration}s{$status}</>",
         };
