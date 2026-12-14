@@ -15,6 +15,7 @@
 * Accept the options of the context in `context()`, to get a modified copy of the current or of a named context in one call: `run('ls', context: context(workingDirectory: 'app', pty: false))`. They are applied by the new `Context::with()` method, available on any context, and must be named
 * Add a `context` argument to `ssh_run()`, `ssh_upload()` and `ssh_download()`: their TTY and PTY are still always disabled
 * Support the parameters of a task typed with a backed enum: the value typed is turned into the matching case, the values of the cases are suggested by the shell completion and listed in the help
+* Add the `job()` function to organize the output of a part of a task in a job, like the named functions given to `parallel()`, and `get_job()` to get the job the code runs in, whose `setStatus()` method sets a text shown next to its name, and in its failure: in an interactive terminal, a job that runs again reuses its block, and the jobs of all the `parallel()` calls share the same display
 
 ### Deprecations
 

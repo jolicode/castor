@@ -13,7 +13,7 @@ use Castor\Event\ProcessStartEvent;
 use Castor\Event\ProcessTerminateEvent;
 use Castor\Exception\ProcessInterruptedException;
 use Castor\Helper\Notifier;
-use Castor\Runner\Parallel\JobRegistry;
+use Castor\Runner\Job\JobRegistry;
 use JoliCode\PhpOsHelper\OsHelper;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\Console\Output\OutputInterface;
@@ -88,12 +88,12 @@ class ProcessRunner
             ;
         }
 
-        // Inside a job of parallel(), the output is captured to be organized.
-        // The tools must not draw for a terminal they do not own.
+        // Inside a job, the output is captured to be organized. The tools
+        // must not draw for a terminal they do not own.
         $job = $this->jobRegistry->getCurrent();
         if ($job && !$context->quiet && !$callback) {
             if ($context->tty) {
-                $this->logger->warning(\sprintf('The command "%s" runs without TTY: the output of a job of parallel() is captured.', u($process->getCommandLine())->truncate(40, '...')));
+                $this->logger->warning(\sprintf('The command "%s" runs without TTY: the output of a job is captured.', u($process->getCommandLine())->truncate(40, '...')));
             }
 
             $context = $context
@@ -138,6 +138,8 @@ class ProcessRunner
 
         if (!$stdioInherited && !$context->quiet && !$callback) {
             $callback = function ($type, $bytes, $process): void {
+                // Written straight to the console, outside of the jobs
+                $this->jobRegistry->suspend();
                 $this->sectionOutput->writeProcessOutput($type, $bytes, $process);
             };
         }
@@ -177,6 +179,13 @@ class ProcessRunner
                     $process->checkTimeout();
                     // parallel() pauses once all its fibers had their turn
                     \Fiber::suspend();
+                }
+            } elseif ($job) {
+                // Nothing else refreshes the display of the jobs meanwhile
+                while ($process->isRunning()) {
+                    $process->checkTimeout();
+                    $this->jobRegistry->tick();
+                    usleep(20_000);
                 }
             }
 
@@ -220,6 +229,7 @@ class ProcessRunner
 
             // Nobody can answer the question while the output of a job is captured
             if ($context->verboseArguments && !$context->verbosityLevel->isVerbose() && !$job) {
+                $this->jobRegistry->suspend();
                 $retry = $this->io->getErrorStyle()->confirm('Do you want to retry the command with verbose arguments?', false);
 
                 if ($retry) {
