@@ -51,6 +51,16 @@ class RegisterPluginTest extends TaskTestCase
         $this->assertStringNotContainsString('plugin-context', $process->getOutput());
     }
 
+    public function testAPrefixIsPrependedToTheNamespaceOfTheTasks(): void
+    {
+        $this->writeCastorFile("register_plugin('castor-test/plugin', prefix: 'app');");
+
+        $process = $this->runTask(['app:plugin:hello'], $this->directory . '/registered', needRemote: true);
+
+        $this->assertSame(0, $process->getExitCode(), $process->getErrorOutput());
+        $this->assertStringContainsString('Hello from the plugin', $process->getOutput());
+    }
+
     public function testRegisteringAPluginTwiceLoadsItOnce(): void
     {
         $this->writeCastorFile("register_plugin('castor-test/plugin');\nregister_plugin('castor-test/plugin');");
@@ -85,6 +95,10 @@ class RegisterPluginTest extends TaskTestCase
         yield 'scheme' => [
             "register_plugin('composer://castor-test/plugin');",
             'The plugin "composer://castor-test/plugin" must be the name of a package, like "vendor/package", without "composer://".',
+        ];
+        yield 'two prefixes' => [
+            "register_plugin('castor-test/plugin'); register_plugin('castor-test/plugin', prefix: 'app');",
+            'The plugin "castor-test/plugin" is already registered without prefix, it cannot be registered with the prefix "app" too.',
         ];
         yield 'not a package name' => [
             "register_plugin('plugin');",
