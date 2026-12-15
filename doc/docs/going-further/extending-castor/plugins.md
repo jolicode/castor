@@ -27,6 +27,11 @@ use function Castor\register_plugin;
 register_plugin('vendor/package');
 ```
 
+When the package is a plugin, `castor composer require` offers to add this call
+to your `castor.php` file for you. When it cannot (no `castor.php` file, no
+interaction, or code it cannot change safely), it prints the lines to add.
+`castor composer remove` does not remove the call: remove it yourself.
+
 `register_plugin()` exposes the tasks and the listeners of the files the plugin
 autoloads. The `castor.php` file of the plugin and its contexts are the ones of
 its own repository, to work on it: they are not loaded.
@@ -191,6 +196,9 @@ uses the `composer.json` file of a package of this type instead. It installs the
 packages of its `require` section in `.castor/vendor/`, locks them in a
 `castor.composer.lock` file, and autoloads the files of the package from there,
 as in a project requiring it. `castor composer` works on this file too.
+
+`castor composer require` also uses this type to know that a package is a
+plugin, and offer to register it.
 
 Its `require-dev` section is left out: the tools you use to work on the package
 run from the usual `vendor/` directory, locked by its `composer.lock` file.
