@@ -571,15 +571,14 @@ final class Kernel extends AbstractKernel
             $descriptorsCollection->taskDescriptors,
             fn (TaskDescriptor $descriptor): bool => !$descriptor->taskAttribute->internal || (null === $mount->package && !isset($this->notImportedPackageDefinitions[$descriptor->function])),
         ));
-        $descriptorsCollection = new DescriptorsCollection(
+
+        return new DescriptorsCollection(
             $mount->plugin ? [] : $descriptorsCollection->contextDescriptors,
             $mount->plugin ? [] : $descriptorsCollection->contextGeneratorDescriptors,
             $mount->plugin ? $this->filterPluginListeners($mount, $descriptorsCollection->listenerDescriptors) : $descriptorsCollection->listenerDescriptors,
             $mount->plugin ? $this->filterPluginTasks($mount, $taskDescriptors) : $taskDescriptors,
             $descriptorsCollection->symfonyTaskDescriptors,
         );
-
-        return $descriptorsCollection;
     }
 
     /**

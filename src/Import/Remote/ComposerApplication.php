@@ -20,10 +20,10 @@ final class ComposerApplication extends BaseApplication
     private ?ComposerInstance $configured = null;
 
     /**
-     * @param string|null $castorPluginLockFile The lock file of the remote packages, when Composer runs on the
-     *                                          composer.json of a Castor plugin, in its own repository
-     * @param array{name: string, directory: string}|null $selfPlugin The Castor plugin the castor.composer.json
-     *                                          belongs to the repository of, which the repository requires from itself
+     * @param string|null                                 $castorPluginLockFile The lock file of the remote packages, when Composer runs on the
+     *                                                                          composer.json of a Castor plugin, in its own repository
+     * @param array{name: string, directory: string}|null $selfPlugin           The Castor plugin the castor.composer.json
+     *                                                                          belongs to the repository of, which the repository requires from itself
      */
     public function __construct(
         private readonly BundledPackages $bundledPackages,
@@ -70,7 +70,7 @@ final class ComposerApplication extends BaseApplication
 
             if (!isset($package->getRequires()[$name])) {
                 $composer->getRepositoryManager()->prependRepository($composer->getRepositoryManager()->createRepository('path', ['url' => $this->selfPlugin['directory'], 'options' => ['symlink' => true]]));
-                $package->setRequires([...$package->getRequires(), $name => new Link($package->getName(), $name, (new VersionParser())->parseConstraints('*'), Link::TYPE_REQUIRE, '*@dev')]);
+                $package->setRequires([...$package->getRequires(), $name => new Link($package->getName(), $name, new VersionParser()->parseConstraints('*'), Link::TYPE_REQUIRE, '*@dev')]);
                 $package->setStabilityFlags([...$package->getStabilityFlags(), $name => BasePackage::STABILITY_DEV]);
             }
         }
