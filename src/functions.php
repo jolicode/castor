@@ -565,11 +565,12 @@ function mount(string $path, ?string $namespacePrefix = null, ?string $file = nu
  * file and its contexts are the ones of its own repository: they are not
  * loaded.
  *
- * @param string $package The name of the package, like "vendor/package"
+ * @param string  $package         The name of the package, like "vendor/package"
+ * @param ?string $namespacePrefix Prepended to the namespace of its tasks, like "app" for "app:build"
  */
-function register_plugin(string $package): void
+function register_plugin(string $package, ?string $namespacePrefix = null): void
 {
-    Container::get()->pluginRegistrar->register($package);
+    Container::get()->pluginRegistrar->register($package, $namespacePrefix);
 }
 
 /**

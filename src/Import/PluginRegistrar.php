@@ -2,6 +2,7 @@
 
 namespace Castor\Import;
 
+use Castor\Import\Exception\ImportError;
 use Castor\Import\Remote\Composer;
 use Castor\Kernel;
 
@@ -13,7 +14,7 @@ use Castor\Kernel;
  */
 class PluginRegistrar
 {
-    /** @var array<string, true> The plugins registered, by name */
+    /** @var array<string, ?string> The plugins registered, by name, with their prefix */
     private array $plugins = [];
 
     public function __construct(
@@ -22,7 +23,7 @@ class PluginRegistrar
     ) {
     }
 
-    public function register(string $package): void
+    public function register(string $package, ?string $namespacePrefix = null): void
     {
         if (str_contains($package, '://')) {
             throw new \InvalidArgumentException(\sprintf('The plugin "%s" must be the name of a package, like "vendor/package", without "%s".', $package, strstr($package, '://', true) . '://'));
@@ -32,11 +33,15 @@ class PluginRegistrar
             throw new \InvalidArgumentException(\sprintf('The plugin "%s" must be the name of a package, like "vendor/package".', $package));
         }
 
-        if (isset($this->plugins[$package])) {
+        if (\array_key_exists($package, $this->plugins)) {
+            if ($this->plugins[$package] !== $namespacePrefix) {
+                throw new ImportError(\sprintf('The plugin "%s" is already registered %s, it cannot be registered %s too.', $package, self::describePrefix($this->plugins[$package]), self::describePrefix($namespacePrefix)));
+            }
+
             return;
         }
 
-        $this->plugins[$package] = true;
+        $this->plugins[$package] = $namespacePrefix;
 
         if (!$packageDirectory = $this->composer->findInstalledPackage($package)) {
             // The remote packages are disabled, but their autoloader may be loaded
@@ -48,9 +53,15 @@ class PluginRegistrar
         $this->kernel->addMount(new Mount(
             $packageDirectory,
             allowEmptyEntrypoint: true,
+            namespacePrefix: $namespacePrefix,
             allowRemotePackage: false,
             package: $package,
             plugin: true,
         ));
+    }
+
+    private static function describePrefix(?string $namespacePrefix): string
+    {
+        return null === $namespacePrefix ? 'without prefix' : \sprintf('with the prefix "%s"', $namespacePrefix);
     }
 }

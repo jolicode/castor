@@ -1,7 +1,7 @@
 ---
 description: >
   Learn how to use the tasks and listeners of a Castor plugin with
-  `register_plugin()`, and how to write a plugin.
+  `register_plugin()`, prefix its tasks, and how to write a plugin.
 ---
 
 # Plugins
@@ -35,6 +35,30 @@ its own repository, to work on it: they are not loaded.
 > package must be required, in the `castor.composer.json` file of the project or
 > of a [mounted directory](mount.md): Castor stops with an error otherwise.
 > Registering a plugin again does nothing.
+
+### Prefixing the tasks of a plugin
+
+The `namespacePrefix` argument is prepended to the namespace of the tasks of
+the plugin, to avoid conflicts with your own tasks, or the ones of another
+plugin:
+
+```php
+use function Castor\register_plugin;
+
+register_plugin('vendor/package', namespacePrefix: 'app');
+```
+
+A task `qa:lint` of the plugin is then available as `app:qa:lint`. Like with
+[`mount()`](mount.md), only the namespace of the tasks changes: their aliases
+are left as they are, and the listeners of the plugin keep listening to the
+same events.
+
+> [!NOTE]
+> The listeners of the plugin see the prefixed names of its tasks: a listener
+> checking the name of a task, like `qa:lint`, gets `app:qa:lint` instead.
+
+A plugin is registered once, with a single prefix: registering it again with
+another prefix stops Castor with an error.
 
 ### Working directory
 
