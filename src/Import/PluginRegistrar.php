@@ -15,7 +15,12 @@ use Symfony\Component\Filesystem\Path;
  */
 class PluginRegistrar
 {
-    /** @var array<string, ?string> The plugins registered, by name, with their prefix */
+    /**
+     * The registrations of each plugin, by name: a plugin can be registered
+     * several times, like once per application of a monorepo.
+     *
+     * @var array<string, list<array{prefix: ?string, workingDirectory: ?string}>>
+     */
     private array $plugins = [];
 
     public function __construct(
@@ -38,18 +43,6 @@ class PluginRegistrar
             throw new \InvalidArgumentException(\sprintf('The plugin "%s" must be the name of a package, like "vendor/package".', $package));
         }
 
-        if (\array_key_exists($package, $this->plugins)) {
-            if ($this->plugins[$package] !== $prefix) {
-                throw new ImportError(\sprintf('The plugin "%s" is already registered %s, it cannot be registered %s too.', $package, self::describePrefix($this->plugins[$package]), self::describePrefix($prefix)));
-            }
-
-            if (null !== $taskFilter || null !== $mount) {
-                throw new ImportError(\sprintf('The plugin "%s" is already registered, it cannot be registered again with a task filter or a mount.', $package));
-            }
-
-            return;
-        }
-
         $workingDirectory = null;
 
         if (null !== $mount) {
@@ -60,7 +53,15 @@ class PluginRegistrar
             }
         }
 
-        $this->plugins[$package] = $prefix;
+        $registration = ['prefix' => $prefix, 'workingDirectory' => $workingDirectory];
+        $repeated = isset($this->plugins[$package]);
+
+        // The same registration again, a task filter being a new one
+        if (null === $taskFilter && \in_array($registration, $this->plugins[$package] ?? [], true)) {
+            return;
+        }
+
+        $this->plugins[$package][] = $registration;
 
         if (!$packageDirectory = $this->composer->findInstalledPackage($package)) {
             // The remote packages are disabled, but their autoloader may be loaded
@@ -77,12 +78,8 @@ class PluginRegistrar
             workingDirectory: $workingDirectory,
             package: $package,
             plugin: true,
+            repeated: $repeated,
             taskFilter: null === $taskFilter ? null : $taskFilter(...),
         ));
-    }
-
-    private static function describePrefix(?string $prefix): string
-    {
-        return null === $prefix ? 'without prefix' : \sprintf('with the prefix "%s"', $prefix);
     }
 }
