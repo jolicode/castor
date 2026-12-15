@@ -34,6 +34,12 @@ function announce(BeforeExecuteTaskEvent $event): void
     io()->writeln('[plugin listener] before ' . $event->task->getName() . ' in ' . context()->workingDirectory);
 }
 
+#[AsListener(BeforeExecuteTaskEvent::class, repeatable: true)]
+function announce_each_registration(BeforeExecuteTaskEvent $event): void
+{
+    io()->writeln('[plugin repeatable listener] in ' . context()->workingDirectory);
+}
+
 #[AsContext(name: 'plugin-context')]
 function plugin_context(): Context
 {
