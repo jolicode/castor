@@ -102,6 +102,20 @@ its `composer.json` file. It does not need a `castor.php` file.
 What the package autoloads is what it exposes: keep the tasks you use to work
 on the plugin in its `castor.php` file, or in the files it imports.
 
+A task the plugin autoloads but only uses in its own repository, to release it
+for instance, can be marked as internal: it is never exposed to the projects
+registering the plugin.
+
+```php
+use Castor\Attribute\AsTask;
+
+#[AsTask(internal: true)]
+function release(): void
+{
+    // ...
+}
+```
+
 > [!NOTE]
 > The functions and the classes of the package are available as soon as a
 > project requires it, even without registering it: a function with the

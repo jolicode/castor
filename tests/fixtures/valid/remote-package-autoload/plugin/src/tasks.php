@@ -18,6 +18,11 @@ function hello(): void
     io()->writeln('Working directory: ' . getcwd());
 }
 
+#[AsTask(namespace: 'plugin', description: 'A task for the repository of the plugin only', internal: true)]
+function release(): void
+{
+}
+
 #[AsListener(BeforeExecuteTaskEvent::class)]
 function announce(BeforeExecuteTaskEvent $event): void
 {
