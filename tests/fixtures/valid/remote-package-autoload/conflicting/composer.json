@@ -1,0 +1,12 @@
+{
+    "name": "castor-test/conflicting",
+    "type": "castor-plugin",
+    "repositories": [
+        {
+            "packagist.org": false
+        }
+    ],
+    "require-dev": {
+        "castor-test/not-installable": "^1.0"
+    }
+}
