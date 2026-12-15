@@ -10,6 +10,8 @@ final readonly class Mount
 {
     /**
      * @param ?string $package The name of the package, for a Composer package like "composer://vendor/package"
+     * @param bool    $plugin  Registered with register_plugin(): only the tasks and the listeners of the files the
+     *                         package autoloads are exposed, its castor.php file is not loaded
      */
     public function __construct(
         public string $path,
@@ -19,6 +21,7 @@ final readonly class Mount
         public ?string $file = null,
         public ?string $workingDirectory = null,
         public ?string $package = null,
+        public bool $plugin = false,
     ) {
     }
 }
