@@ -1,7 +1,8 @@
 ---
 description: >
   Learn how to use the tasks and listeners of a Castor plugin with
-  `register_plugin()`, prefix and filter its tasks, and how to write a plugin.
+  `register_plugin()`, prefix and filter its tasks and listeners, and how to
+  write a plugin.
 ---
 
 # Plugins
@@ -51,7 +52,7 @@ A task `qa:lint` of the plugin is then available as `app:qa:lint`. Like with
 the listeners and the aliases of the tasks are left as they are.
 
 
-### Keeping only some tasks of a plugin
+### Keeping only some tasks and listeners of a plugin
 
 The `taskFilter` argument decides which tasks of the plugin the project keeps.
 `TaskFilter::only()` keeps the tasks matching one of the patterns, and
@@ -80,7 +81,17 @@ use function Castor\register_plugin;
 register_plugin('vendor/package', taskFilter: fn (AsTask $task): bool => 'qa' === $task->namespace);
 ```
 
-The listeners of the plugin are always kept.
+The `listenerFilter` argument does the same for the listeners of the plugin:
+a callback receiving the `AsListener` attribute and the function of each
+listener, and returning whether to keep it:
+
+```php
+use Castor\Attribute\AsListener;
+
+use function Castor\register_plugin;
+
+register_plugin('vendor/package', listenerFilter: fn (AsListener $listener, \ReflectionFunction $function): bool => 'Vendor\Package\notify' !== $function->getName());
+```
 
 ### Working directory
 
