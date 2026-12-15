@@ -56,7 +56,6 @@ A task `qa:lint` of the plugin is then available as `app:qa:lint`. Like with
 [`mount()`](mount.md), only the namespace of the tasks changes: the names of
 the listeners and the aliases of the tasks are left as they are.
 
-
 ### Keeping only some tasks and listeners of a plugin
 
 The `taskFilter` argument decides which tasks of the plugin the project keeps.
