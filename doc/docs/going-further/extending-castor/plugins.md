@@ -103,6 +103,16 @@ own tasks. Unlike with [`mount()`](mount.md), they do not run in the directory
 of the package, which lives in `.castor/vendor/`: a plugin knows that it is a
 package, and uses `__DIR__` to reach its own files.
 
+The `mount` argument gives them another working directory, relative to the
+project, like a directory of a monorepo. The listeners of the plugin get it too,
+in the context they read:
+
+```php
+use function Castor\register_plugin;
+
+register_plugin('vendor/package', mount: 'apps/shop');
+```
+
 ### Disabling plugins
 
 With the `--no-remote` option, or the `CASTOR_NO_REMOTE` environment variable,
