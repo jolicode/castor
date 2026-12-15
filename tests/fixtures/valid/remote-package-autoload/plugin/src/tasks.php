@@ -17,6 +17,11 @@ function hello(): void
     io()->writeln('Working directory: ' . getcwd());
 }
 
+#[AsTask(namespace: 'plugin', description: 'Another task autoloaded by the plugin')]
+function lint(): void
+{
+}
+
 #[AsListener(BeforeExecuteTaskEvent::class)]
 function announce(BeforeExecuteTaskEvent $event): void
 {

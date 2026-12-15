@@ -565,12 +565,13 @@ function mount(string $path, ?string $namespacePrefix = null, ?string $file = nu
  * file and its contexts are the ones of its own repository: they are not
  * loaded.
  *
- * @param string  $package The name of the package, like "vendor/package"
- * @param ?string $prefix  Prepended to the namespace of its tasks, like "app" for "app:build"
+ * @param string                            $package    The name of the package, like "vendor/package"
+ * @param ?string                           $prefix     Prepended to the namespace of its tasks, like "app" for "app:build"
+ * @param ?callable(Attribute\AsTask): bool $taskFilter Whether to keep each task, see TaskFilter::only() and TaskFilter::except()
  */
-function register_plugin(string $package, ?string $prefix = null): void
+function register_plugin(string $package, ?string $prefix = null, ?callable $taskFilter = null): void
 {
-    Container::get()->pluginRegistrar->register($package, $prefix);
+    Container::get()->pluginRegistrar->register($package, $prefix, $taskFilter);
 }
 
 /**
