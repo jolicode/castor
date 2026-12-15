@@ -558,8 +558,8 @@ final class Kernel extends AbstractKernel
             } elseif (isset($this->skippedPackages[$package])) {
                 continue;
             } else {
-                // Castor 2.0 will only load them when the package is imported,
-                // or exposed without being imported
+                // Castor 2.0 will only load them when the package is registered,
+                // or exposed without being registered
                 $mountDefinitions[] = $definition;
                 $this->notImportedPackageDefinitions[$definition] = $package;
             }
@@ -582,7 +582,7 @@ final class Kernel extends AbstractKernel
                 continue;
             }
 
-            trigger_deprecation('jolicode/castor', '1.10.0', \sprintf('Loading the tasks, contexts and listeners the package "%s" autoloads without importing it is deprecated. Add "import(\'composer://%s\');" to your castor.php to keep them: from Castor 2.0, requiring a package only gives its functions and classes.', $package, $package));
+            trigger_deprecation('jolicode/castor', '1.10.0', \sprintf('Loading the tasks, contexts and listeners the package "%s" autoloads without registering it is deprecated. Add "register_plugin(\'%s\');" to your castor.php to keep its tasks and listeners: from Castor 2.0, requiring a package only gives its functions and classes.', $package, $package));
         }
     }
 
