@@ -436,7 +436,7 @@ final class Kernel extends AbstractKernel
             $descriptorsCollection = new DescriptorsCollection(
                 [],
                 [],
-                array_values(array_filter($descriptorsCollection->listenerDescriptors, static fn (ListenerDescriptor $descriptor): bool => $descriptor->asListener->repeatable)),
+                $this->filterPluginListeners($mount, array_values(array_filter($descriptorsCollection->listenerDescriptors, static fn (ListenerDescriptor $descriptor): bool => $descriptor->asListener->repeatable))),
                 $this->filterPluginTasks($mount, $descriptorsCollection->taskDescriptors),
                 [],
             );
@@ -571,7 +571,7 @@ final class Kernel extends AbstractKernel
             $descriptorsCollection = new DescriptorsCollection(
                 [],
                 [],
-                $descriptorsCollection->listenerDescriptors,
+                $this->filterPluginListeners($mount, $descriptorsCollection->listenerDescriptors),
                 $this->filterPluginTasks($mount, $descriptorsCollection->taskDescriptors),
                 $descriptorsCollection->symfonyTaskDescriptors,
             );
@@ -664,6 +664,38 @@ final class Kernel extends AbstractKernel
 
             if ($keep) {
                 $kept[] = $taskDescriptor;
+            }
+        }
+
+        return $kept;
+    }
+
+    /**
+     * The listeners of a plugin the project keeps, with the listener filter
+     * given to register_plugin().
+     *
+     * @param list<ListenerDescriptor> $listenerDescriptors
+     *
+     * @return list<ListenerDescriptor>
+     */
+    private function filterPluginListeners(Mount $mount, array $listenerDescriptors): array
+    {
+        if (null === $mount->listenerFilter) {
+            return $listenerDescriptors;
+        }
+
+        $kept = [];
+
+        foreach ($listenerDescriptors as $listenerDescriptor) {
+            $keep = ($mount->listenerFilter)($listenerDescriptor->asListener, $listenerDescriptor->reflectionFunction);
+
+            // @phpstan-ignore function.alreadyNarrowedType (not enforced at runtime for a callable)
+            if (!\is_bool($keep)) {
+                throw new ImportError(\sprintf('The listener filter of the plugin "%s" must return a bool, "%s" returned.', $mount->package, get_debug_type($keep)));
+            }
+
+            if ($keep) {
+                $kept[] = $listenerDescriptor;
             }
         }
 
