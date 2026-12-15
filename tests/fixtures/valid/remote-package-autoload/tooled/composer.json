@@ -1,0 +1,14 @@
+{
+    "name": "castor-test/tooled",
+    "type": "castor-plugin",
+    "repositories": [
+        {
+            "packagist.org": false
+        }
+    ],
+    "autoload": {
+        "files": [
+            "src/tasks.php"
+        ]
+    }
+}
