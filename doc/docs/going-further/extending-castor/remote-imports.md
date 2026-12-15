@@ -185,6 +185,12 @@ as in a project requiring it. `castor composer` works on this file too.
 Its `require-dev` section is left out: the tools you use to work on the package
 run from the usual `vendor/` directory, locked by its `composer.lock` file.
 
+When the tasks of its own repository need packages its users must not get, like
+a Markdown parser to build its website, list them in a `castor.composer.json`
+file instead, as in any other project: Castor then installs the plugin itself
+from its own directory, with these packages, so that its tasks are there as in a
+project requiring it. There is no need to require the plugin in this file.
+
 ## Manipulating castor composer file
 
 Castor provides a `composer` command to manipulate the `castor.composer.json`
