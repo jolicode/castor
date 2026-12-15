@@ -15,6 +15,7 @@ use Castor\Console\Command\SelfUpdateCommand;
 use Castor\Console\Input\CommandLine;
 use Castor\Console\Output\VerbosityLevel;
 use Castor\Descriptor\DescriptorsCollection;
+use Castor\Descriptor\ListenerDescriptor;
 use Castor\Descriptor\TaskDescriptor;
 use Castor\Event\AfterBootEvent;
 use Castor\Event\BeforeBootEvent;
@@ -95,6 +96,17 @@ final class Kernel extends AbstractKernel
      * @var array<string, true>
      */
     private array $notImportedPackages = [];
+
+    /**
+     * The functions and the classes of the plugins registered, by name, for
+     * their next registrations.
+     *
+     * @var array<string, list<\ReflectionFunction|\ReflectionClass<object>>>
+     */
+    private array $pluginDefinitions = [];
+
+    /** @var array<string, string> The plugin defining each task, "" for the project, by name */
+    private array $taskNames = [];
 
     /** @var array<string, true> The plugins registered while the remote packages are disabled, by name */
     private array $skippedPackages = [];
@@ -416,56 +428,20 @@ final class Kernel extends AbstractKernel
     {
         $c = Container::get();
 
-        $previousFunctions = get_defined_functions()['user'];
-        $previousClasses = get_declared_classes();
-
-        if ($mount->allowRemotePackage) {
-            $c->composer->install($mount->path);
-        }
-
-        if ($mount->path === $this->rootDir) {
-            $c->composer->requireAutoload();
-        } else {
-            // A mounted directory has its own castor.composer.json, installed in its own vendor directory
-            $c->composer->requireAutoload($mount->path);
-        }
-
-        // Apart from the ones of castor.php, as they may belong to a package
-        $autoloadedDefinitions = $this->getDefinitionsSince($previousFunctions, $previousClasses);
-        $previousFunctions = get_defined_functions()['user'];
-        $previousClasses = get_declared_classes();
-
-        // The castor.php file of a plugin is the one of its own repository
-        if (!$mount->plugin) {
-            try {
-                $this->requireEntrypoint($mount, $c->importer);
-            } catch (CouldNotFindEntrypointException $e) {
-                if (!$mount->allowEmptyEntrypoint) {
-                    throw $e;
-                }
-            }
-        }
-
-        $entrypointDefinitions = $this->getDefinitionsSince($previousFunctions, $previousClasses);
-        $definitions = [...$this->filterAutoloadedDefinitions($mount, $autoloadedDefinitions), ...$entrypointDefinitions];
-
-        if (null !== $mount->package) {
-            $this->importedPackages[$mount->package] = true;
-            $definitions = [...($this->pendingPackageDefinitions[$mount->package] ?? []), ...$definitions];
-            unset($this->pendingPackageDefinitions[$mount->package]);
-        }
-
-        $descriptorsCollection = $c->functionResolver->resolveFunctions($definitions);
-
-        if ($mount->plugin) {
-            // The contexts of a plugin are the ones of its own repository
+        if ($mount->repeated && null !== $mount->package) {
+            // PHP defines a function only once: the next registrations of a
+            // plugin resolve its definitions again, for its tasks and its
+            // repeatable listeners
+            $descriptorsCollection = $c->functionResolver->resolveFunctions($this->pluginDefinitions[$mount->package] ?? []);
             $descriptorsCollection = new DescriptorsCollection(
                 [],
                 [],
-                $descriptorsCollection->listenerDescriptors,
+                array_values(array_filter($descriptorsCollection->listenerDescriptors, static fn (ListenerDescriptor $descriptor): bool => $descriptor->asListener->repeatable)),
                 $this->filterPluginTasks($mount, $descriptorsCollection->taskDescriptors),
-                $descriptorsCollection->symfonyTaskDescriptors,
+                [],
             );
+        } else {
+            $descriptorsCollection = $this->loadDescriptors($mount);
         }
 
         foreach ($descriptorsCollection->getDefinitions() as $definition) {
@@ -513,10 +489,95 @@ final class Kernel extends AbstractKernel
         );
         $c->eventDispatcher->dispatch($event);
 
+        foreach ($event->taskDescriptors as $taskDescriptor) {
+            $this->guardTaskName($mount, $taskDescriptor);
+        }
+
         $c->functionLoader->loadTasks(
             $event->taskDescriptors,
             $event->symfonyTaskDescriptors
         );
+    }
+
+    /**
+     * A task of a plugin cannot replace a task already defined, like the
+     * same task of the plugin registered twice with the same prefix.
+     */
+    private function guardTaskName(Mount $mount, TaskDescriptor $taskDescriptor): void
+    {
+        $attribute = $taskDescriptor->taskAttribute;
+        $name = $attribute->namespace ? $attribute->namespace . ':' . $attribute->name : $attribute->name;
+
+        if ($mount->plugin && isset($this->taskNames[$name])) {
+            $owner = '' === $this->taskNames[$name] ? 'by the project' : \sprintf('by the plugin "%s"', $this->taskNames[$name]);
+
+            throw new ImportError(\sprintf('The task "%s" of the plugin "%s" is already defined %s: register the plugin with another prefix, or filter its tasks.', $name, $mount->package, $owner));
+        }
+
+        $this->taskNames[$name] = $mount->plugin ? (string) $mount->package : '';
+    }
+
+    private function loadDescriptors(Mount $mount): DescriptorsCollection
+    {
+        $c = Container::get();
+
+        $previousFunctions = get_defined_functions()['user'];
+        $previousClasses = get_declared_classes();
+
+        if ($mount->allowRemotePackage) {
+            $c->composer->install($mount->path);
+        }
+
+        if ($mount->path === $this->rootDir) {
+            $c->composer->requireAutoload();
+        } else {
+            // A mounted directory has its own castor.composer.json, installed in its own vendor directory
+            $c->composer->requireAutoload($mount->path);
+        }
+
+        // Apart from the ones of castor.php, as they may belong to a package
+        $autoloadedDefinitions = $this->getDefinitionsSince($previousFunctions, $previousClasses);
+        $previousFunctions = get_defined_functions()['user'];
+        $previousClasses = get_declared_classes();
+
+        // The castor.php file of a plugin is the one of its own repository
+        if (!$mount->plugin) {
+            try {
+                $this->requireEntrypoint($mount, $c->importer);
+            } catch (CouldNotFindEntrypointException $e) {
+                if (!$mount->allowEmptyEntrypoint) {
+                    throw $e;
+                }
+            }
+        }
+
+        $entrypointDefinitions = $this->getDefinitionsSince($previousFunctions, $previousClasses);
+        $definitions = [...$this->filterAutoloadedDefinitions($mount, $autoloadedDefinitions), ...$entrypointDefinitions];
+
+        if (null !== $mount->package) {
+            $this->importedPackages[$mount->package] = true;
+            $definitions = [...($this->pendingPackageDefinitions[$mount->package] ?? []), ...$definitions];
+            unset($this->pendingPackageDefinitions[$mount->package]);
+        }
+
+        if ($mount->plugin && null !== $mount->package) {
+            $this->pluginDefinitions[$mount->package] = $definitions;
+        }
+
+        $descriptorsCollection = $c->functionResolver->resolveFunctions($definitions);
+
+        if ($mount->plugin) {
+            // The contexts of a plugin are the ones of its own repository
+            $descriptorsCollection = new DescriptorsCollection(
+                [],
+                [],
+                $descriptorsCollection->listenerDescriptors,
+                $this->filterPluginTasks($mount, $descriptorsCollection->taskDescriptors),
+                $descriptorsCollection->symfonyTaskDescriptors,
+            );
+        }
+
+        return $descriptorsCollection;
     }
 
     /**

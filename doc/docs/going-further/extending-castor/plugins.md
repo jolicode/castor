@@ -34,7 +34,6 @@ its own repository, to work on it: they are not loaded.
 > `register_plugin()` takes the name of the package, without `composer://`. The
 > package must be required, in the `castor.composer.json` file of the project or
 > of a [mounted directory](mount.md): Castor stops with an error otherwise.
-> Registering a plugin again does nothing.
 
 ### Prefixing the tasks of a plugin
 
@@ -50,9 +49,6 @@ register_plugin('vendor/package', prefix: 'app');
 A task `qa:lint` of the plugin is then available as `app:qa:lint`. Like with
 [`mount()`](mount.md), only the namespace of the tasks changes: the names of
 the listeners and the aliases of the tasks are left as they are.
-
-A plugin is registered once, with a single prefix: registering it again with
-another prefix stops Castor with an error.
 
 ### Keeping only some tasks of a plugin
 
@@ -102,6 +98,28 @@ use function Castor\register_plugin;
 register_plugin('vendor/package', mount: 'apps/shop');
 ```
 
+### Registering a plugin several times
+
+A plugin can be registered several times, like once per application of a
+monorepo, each time with its own prefix, task filter and mount:
+
+```php
+use function Castor\register_plugin;
+
+register_plugin('vendor/package', prefix: 'shop', mount: 'apps/shop');
+register_plugin('vendor/package', prefix: 'blog', mount: 'apps/blog');
+```
+
+Registering it again with the same prefix and mount, and no task filter, does
+nothing. A task already defined, by the project or by another registration,
+stops Castor with an error: give each registration its own prefix, or filter
+its tasks.
+
+PHP defines a function only once, so the listeners of the plugin are added by
+its first registration, with its working directory. A listener the plugin marks
+as `repeatable` is added by each registration instead, with the working
+directory of each (see [writing a plugin](#writing-a-plugin)).
+
 ### Disabling plugins
 
 With the `--no-remote` option, or the `CASTOR_NO_REMOTE` environment variable,
@@ -131,6 +149,22 @@ its `composer.json` file. It does not need a `castor.php` file.
 
 What the package autoloads is what it exposes: keep the tasks you use to work
 on the plugin in its `castor.php` file, or in the files it imports.
+
+A listener acting on the working directory of the tasks of the plugin, like a
+check before running them, can be marked as `repeatable`: when a project
+registers the plugin several times, it is added for each registration, with its
+working directory.
+
+```php
+use Castor\Attribute\AsListener;
+use Castor\Event\BeforeExecuteTaskEvent;
+
+#[AsListener(BeforeExecuteTaskEvent::class, repeatable: true)]
+function check_environment(BeforeExecuteTaskEvent $event): void
+{
+    // ...
+}
+```
 
 > [!NOTE]
 > The functions and the classes of the package are available as soon as a

@@ -29,7 +29,8 @@ class RegisterPluginTest extends TaskTestCase
         $process = $this->runTask(['plugin:hello'], $this->directory . '/registered', needRemote: true);
 
         $this->assertSame(0, $process->getExitCode(), $process->getErrorOutput());
-        $this->assertStringContainsString('[plugin listener] before plugin:hello in ' . realpath($this->directory . '/registered') . "\nHello from the plugin", $process->getOutput());
+        $this->assertStringContainsString('[plugin listener] before plugin:hello in ' . realpath($this->directory . '/registered') . "\n", $process->getOutput());
+        $this->assertStringContainsString('Hello from the plugin', $process->getOutput());
         // In the working directory of the context, not in the one of the package
         $this->assertStringContainsString('Working directory: ' . realpath($this->directory . '/registered') . "\n", $process->getOutput());
         $this->assertStringNotContainsString('castor-test/plugin', $process->getErrorOutput());
@@ -118,6 +119,37 @@ class RegisterPluginTest extends TaskTestCase
         $this->assertStringContainsString('Working directory: ' . $directory . "\n", $process->getOutput());
     }
 
+    public function testAPluginCanBeRegisteredSeveralTimes(): void
+    {
+        mkdir($this->directory . '/registered/a');
+        mkdir($this->directory . '/registered/b');
+        $this->writeCastorFile(<<<'PHP'
+            register_plugin('castor-test/plugin', prefix: 'a', mount: 'a');
+            register_plugin('castor-test/plugin', prefix: 'b', mount: 'b', taskFilter: Castor\TaskFilter::only('plugin:hello'));
+            PHP);
+
+        $process = $this->runTask(['list', '--raw'], $this->directory . '/registered', needRemote: true);
+
+        $this->assertSame(0, $process->getExitCode(), $process->getErrorOutput());
+        $this->assertStringContainsString('a:plugin:hello', $process->getOutput());
+        $this->assertStringContainsString('a:plugin:lint', $process->getOutput());
+        $this->assertStringContainsString('b:plugin:hello', $process->getOutput());
+        $this->assertStringNotContainsString('b:plugin:lint', $process->getOutput());
+
+        $process = $this->runTask(['b:plugin:hello'], $this->directory . '/registered', needRemote: true);
+
+        $this->assertSame(0, $process->getExitCode(), $process->getErrorOutput());
+        $a = realpath($this->directory . '/registered/a');
+        $b = realpath($this->directory . '/registered/b');
+        $this->assertStringContainsString('Working directory: ' . $b . "\n", $process->getOutput());
+        // Once, with the working directory of the first registration
+        $this->assertSame(1, substr_count($process->getOutput(), '[plugin listener]'));
+        $this->assertStringContainsString('[plugin listener] before b:plugin:hello in ' . $a . "\n", $process->getOutput());
+        // Once per registration
+        $this->assertStringContainsString('[plugin repeatable listener] in ' . $a . "\n", $process->getOutput());
+        $this->assertStringContainsString('[plugin repeatable listener] in ' . $b . "\n", $process->getOutput());
+    }
+
     public function testRegisteringAPluginTwiceLoadsItOnce(): void
     {
         $this->writeCastorFile("register_plugin('castor-test/plugin');\nregister_plugin('castor-test/plugin');");
@@ -153,21 +185,21 @@ class RegisterPluginTest extends TaskTestCase
             "register_plugin('composer://castor-test/plugin');",
             'The plugin "composer://castor-test/plugin" must be the name of a package, like "vendor/package", without "composer://".',
         ];
-        yield 'two prefixes' => [
-            "register_plugin('castor-test/plugin'); register_plugin('castor-test/plugin', prefix: 'app');",
-            'The plugin "castor-test/plugin" is already registered without prefix, it cannot be registered with the prefix "app" too.',
-        ];
         yield 'task filter not returning a bool' => [
             "register_plugin('castor-test/plugin', taskFilter: fn () => 1);",
             'The task filter of the plugin "castor-test/plugin" must return a bool, "int" returned.',
         ];
-        yield 'task filter on a plugin already registered' => [
-            "register_plugin('castor-test/plugin'); register_plugin('castor-test/plugin', taskFilter: fn () => true);",
-            'The plugin "castor-test/plugin" is already registered, it cannot be registered again with a task filter or a mount.',
-        ];
         yield 'mount not existing' => [
             "register_plugin('castor-test/plugin', mount: 'unknown');",
             '/registered/unknown" the plugin "castor-test/plugin" is mounted in does not exist.',
+        ];
+        yield 'same tasks twice' => [
+            "register_plugin('castor-test/plugin'); register_plugin('castor-test/plugin', taskFilter: Castor\\TaskFilter::only('plugin:lint'));",
+            'The task "plugin:lint" of the plugin "castor-test/plugin" is already defined by the plugin "castor-test/plugin": register the plugin with another prefix, or filter its tasks.',
+        ];
+        yield 'task of the project' => [
+            "#[Castor\\Attribute\\AsTask(namespace: 'plugin')] function hello(): void {} register_plugin('castor-test/plugin');",
+            'The task "plugin:hello" of the plugin "castor-test/plugin" is already defined by the project: register the plugin with another prefix, or filter its tasks.',
         ];
         yield 'not a package name' => [
             "register_plugin('plugin');",
