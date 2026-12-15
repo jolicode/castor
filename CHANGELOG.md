@@ -7,7 +7,6 @@
 * Add a `serve_php()` function to start the built-in web server of PHP from a task: it returns the server, to serve until CTRL+C with `wait()`, or to use it while the task does something else
 * Add a `--php-cli` option to `castor compile` to embed a PHP CLI in the binary, so `serve_php()` works without PHP installed
 * Load the tasks, contexts and listeners of the files a package autoloads when it is imported or mounted, so a package no longer needs a `castor.php` file, even to be mounted
-* Load the tasks, contexts and listeners of the files a package autoloads as soon as a project requires it when its `composer.json` file sets `extra.castor.expose-without-import` to `true`
 * Add a `register_plugin()` function to expose the tasks and the listeners of the files a Composer package autoloads, without its `castor.php` file nor its contexts, with an optional prefix for the namespace of its tasks, and an optional filter of its tasks, built with `TaskFilter::only()` and `TaskFilter::except()` or a callback, an optional filter of its listeners, and an optional working directory for its tasks and its listeners. A plugin can be registered several times, and its listeners marked with `AsListener(repeatable: true)` are added for each registration
 * Read the `composer.json` file of a package of type `castor-plugin` in its own repository, when there is no `castor.composer.json` file: the packages of its `require` section are installed in `.castor/vendor/` and locked in `castor.composer.lock`, and its files are autoloaded from there
 * Look for the package given to `import()` or `mount()` in the vendor directories of the mounted directories too, so a mounted directory can import the packages of its own `castor.composer.json`
@@ -21,7 +20,7 @@
 ### Deprecations
 
 * Deprecate the `data`, `environment`, `workingDirectory`, `tty`, `pty`, `timeout`, `quiet`, `allowFailure` and `notify` arguments of `with()`: give these options to the context instead, `with($callback, context: context(pty: false))`. Unlike these arguments, `context()` starts from the current context, not from a new one
-* Deprecate loading the tasks, contexts and listeners of the files a package autoloads when it is not imported: import it with `import('composer://vendor/package')`, Castor 2.0 will only load them then, or when the package sets `extra.castor.expose-without-import`
+* Deprecate loading the tasks, contexts and listeners of the files a package autoloads when it is not registered: register it with `register_plugin('vendor/package')` to keep its tasks and listeners, Castor 2.0 will only load them then
 * Deprecate `import('composer://vendor/package')` and `mount('composer://vendor/package')` in favor of `register_plugin('vendor/package')`, which does not load the `castor.php` file nor the contexts of the package, and does not run its tasks in the directory of the package
 * Deprecate the `quiet`, `allowFailure`, `notify` and `timeout` arguments of `ssh_run()`, `ssh_upload()` and `ssh_download()`: give these options to the context instead, `ssh_run('ls', host: 'server', context: context(quiet: true, allowFailure: false, notify: null, timeout: null))`: a given context is used as is, its options are not reset
 

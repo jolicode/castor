@@ -126,9 +126,9 @@ See [plugins](plugins.md) to prefix its tasks, or write your own plugin.
 
 > [!WARNING]
 > The tasks, contexts and listeners of the files a package autoloads are still
-> loaded when the package is not imported, with a deprecation: Castor 2.0 will
-> only load them when the package is imported or mounted, or when it
-> [exposes them without being imported](plugins.md#writing-a-plugin).
+> loaded when the package is not registered, with a deprecation: Castor 2.0 will
+> only load them when the package is [registered as a plugin](plugins.md),
+> imported or mounted.
 
 ## Manipulating castor composer file
 

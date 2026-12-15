@@ -6,7 +6,7 @@ use Symfony\Component\Filesystem\Filesystem;
 
 class RemotePackageAutoloadTest extends TaskTestCase
 {
-    private const string DEPRECATION = 'Loading the tasks, contexts and listeners the package "castor-test/package" autoloads without importing it is deprecated';
+    private const string DEPRECATION = 'Loading the tasks, contexts and listeners the package "castor-test/package" autoloads without registering it is deprecated';
 
     private string $directory;
 
@@ -40,15 +40,6 @@ class RemotePackageAutoloadTest extends TaskTestCase
         $this->assertStringContainsString(self::DEPRECATION, $process->getErrorOutput());
         // It only gives functions
         $this->assertStringNotContainsString('castor-test/functions', $process->getErrorOutput());
-    }
-
-    public function testAPackageCanExposeTheTasksItAutoloadsWithoutBeingImported(): void
-    {
-        $process = $this->runTask(['exposed:hello'], $this->directory . '/required', needRemote: true);
-
-        $this->assertSame(0, $process->getExitCode(), $process->getErrorOutput());
-        $this->assertStringContainsString('Hello from the exposed package', $process->getOutput());
-        $this->assertStringNotContainsString('castor-test/exposed', $process->getErrorOutput());
     }
 
     public function testImportingAPackageExposesTheTasksItAutoloads(): void

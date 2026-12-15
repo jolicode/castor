@@ -183,22 +183,6 @@ function check_environment(BeforeExecuteTaskEvent $event): void
 > project requires it, even without registering it: a function with the
 > `AsTask` attribute is just a function until then.
 
-A project importing the package with `import('composer://vendor/package')`
-instead also gets the tasks, contexts and listeners of the files it autoloads.
-When they are meant to be there as soon as the package is required, set
-`extra.castor.expose-without-import` to `true` in its `composer.json` file.
-Projects requiring it can then no longer leave them out.
-
-```json
-{
-    "extra": {
-        "castor": {
-            "expose-without-import": true
-        }
-    }
-}
-```
-
 ### The `castor-plugin` type
 
 The `castor-plugin` type is for the repository of the plugin, where you run its
