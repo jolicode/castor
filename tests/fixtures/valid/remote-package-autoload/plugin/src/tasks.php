@@ -1,0 +1,30 @@
+<?php
+
+namespace CastorTest\Plugin;
+
+use Castor\Attribute\AsContext;
+use Castor\Attribute\AsListener;
+use Castor\Attribute\AsTask;
+use Castor\Context;
+use Castor\Event\BeforeExecuteTaskEvent;
+
+use function Castor\io;
+
+#[AsTask(namespace: 'plugin', description: 'A task autoloaded by the plugin')]
+function hello(): void
+{
+    io()->writeln('Hello from the plugin');
+    io()->writeln('Working directory: ' . getcwd());
+}
+
+#[AsListener(BeforeExecuteTaskEvent::class)]
+function announce(BeforeExecuteTaskEvent $event): void
+{
+    io()->writeln('[plugin listener] before ' . $event->task->getName());
+}
+
+#[AsContext(name: 'plugin-context')]
+function plugin_context(): Context
+{
+    return new Context();
+}

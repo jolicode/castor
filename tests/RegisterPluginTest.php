@@ -1,0 +1,134 @@
+<?php
+
+namespace Castor\Tests;
+
+use Castor\Tests\Helper\OutputCleaner;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Symfony\Component\Filesystem\Filesystem;
+
+class RegisterPluginTest extends TaskTestCase
+{
+    private string $directory;
+
+    protected function setUp(): void
+    {
+        // Copied, as the path repositories lock the packages to their content
+        $this->directory = sys_get_temp_dir() . '/castor-tests/register-plugin-' . uniqid();
+
+        new Filesystem()->mirror(__DIR__ . '/fixtures/valid/remote-package-autoload', $this->directory);
+    }
+
+    protected function tearDown(): void
+    {
+        new Filesystem()->remove($this->directory);
+    }
+
+    public function testAPluginExposesTheTasksAndTheListenersItAutoloads(): void
+    {
+        $this->writeCastorFile("register_plugin('castor-test/plugin');");
+
+        $process = $this->runTask(['plugin:hello'], $this->directory . '/registered', needRemote: true);
+
+        $this->assertSame(0, $process->getExitCode(), $process->getErrorOutput());
+        $this->assertStringContainsString("[plugin listener] before plugin:hello\nHello from the plugin", $process->getOutput());
+        // In the working directory of the context, not in the one of the package
+        $this->assertStringContainsString('Working directory: ' . realpath($this->directory . '/registered') . "\n", $process->getOutput());
+        $this->assertStringNotContainsString('castor-test/plugin', $process->getErrorOutput());
+    }
+
+    public function testTheCastorFileAndTheContextsOfAPluginAreNotLoaded(): void
+    {
+        $this->writeCastorFile("register_plugin('castor-test/plugin');");
+
+        $process = $this->runTask(['list', '--raw'], $this->directory . '/registered', needRemote: true);
+
+        $this->assertSame(0, $process->getExitCode(), $process->getErrorOutput());
+        $this->assertStringContainsString('plugin:hello', $process->getOutput());
+        $this->assertStringNotContainsString('plugin:check', $process->getOutput());
+
+        $process = $this->runTask(['list'], $this->directory . '/registered', needRemote: true);
+
+        $this->assertSame(0, $process->getExitCode(), $process->getErrorOutput());
+        $this->assertStringNotContainsString('plugin-context', $process->getOutput());
+    }
+
+    public function testRegisteringAPluginTwiceLoadsItOnce(): void
+    {
+        $this->writeCastorFile("register_plugin('castor-test/plugin');\nregister_plugin('castor-test/plugin');");
+
+        $process = $this->runTask(['plugin:hello'], $this->directory . '/registered', needRemote: true);
+
+        $this->assertSame(0, $process->getExitCode(), $process->getErrorOutput());
+        $this->assertSame(1, substr_count($process->getOutput(), '[plugin listener]'));
+    }
+
+    #[DataProvider('provideErrors')]
+    public function testErrors(string $code, string $error): void
+    {
+        $this->writeCastorFile($code);
+
+        $process = $this->runTask(['list'], $this->directory . '/registered', needRemote: true);
+
+        $this->assertSame(1, $process->getExitCode());
+        // Wrapped by the console
+        $this->assertStringContainsString($error, preg_replace('{\s+}', ' ', str_replace(['  ', "\n"], '', OutputCleaner::cleanOutput($process->getErrorOutput()))) ?? '');
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function provideErrors(): iterable
+    {
+        yield 'not installed' => [
+            "register_plugin('castor-test/unknown');",
+            'The package "castor-test/unknown" is not installed, require it with "castor composer require castor-test/unknown".',
+        ];
+        yield 'scheme' => [
+            "register_plugin('composer://castor-test/plugin');",
+            'The plugin "composer://castor-test/plugin" must be the name of a package, like "vendor/package", without "composer://".',
+        ];
+        yield 'not a package name' => [
+            "register_plugin('plugin');",
+            'The plugin "plugin" must be the name of a package, like "vendor/package".',
+        ];
+    }
+
+    public function testNothingIsLoadedWhenTheRemotePackagesAreDisabled(): void
+    {
+        $this->writeCastorFile("register_plugin('castor-test/unknown');");
+
+        $process = $this->runTask(['list'], $this->directory . '/registered');
+
+        $this->assertSame(0, $process->getExitCode(), $process->getErrorOutput());
+        $this->assertStringContainsString('Could not import "castor-test/unknown": Remote imports are disabled.', $process->getErrorOutput());
+    }
+
+    public function testAnInstalledPluginIsNotExposedWhenTheRemotePackagesAreDisabled(): void
+    {
+        $this->writeCastorFile("register_plugin('castor-test/plugin');");
+
+        // Installs the packages
+        $process = $this->runTask(['list', '--raw'], $this->directory . '/registered', needRemote: true);
+        $this->assertStringContainsString('plugin:hello', $process->getOutput());
+
+        // Their autoloader is still loaded
+        $process = $this->runTask(['list', '--raw'], $this->directory . '/registered');
+
+        $this->assertSame(0, $process->getExitCode(), $process->getErrorOutput());
+        $this->assertStringNotContainsString('plugin:hello', $process->getOutput());
+    }
+
+    private function writeCastorFile(string $code): void
+    {
+        file_put_contents($this->directory . '/registered/castor.php', <<<PHP
+            <?php
+
+            \\defined('CASTOR_USE_CHDIR') || \\define('CASTOR_USE_CHDIR', true);
+
+            use function Castor\\register_plugin;
+
+            {$code}
+
+            PHP);
+    }
+}

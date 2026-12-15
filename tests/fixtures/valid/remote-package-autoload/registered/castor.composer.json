@@ -1,0 +1,14 @@
+{
+    "repositories": [
+        {
+            "type": "path",
+            "url": "../plugin"
+        },
+        {
+            "packagist.org": false
+        }
+    ],
+    "require": {
+        "castor-test/plugin": "*@dev"
+    }
+}
