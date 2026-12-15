@@ -308,7 +308,7 @@ class Composer
         }
 
         if (0 !== $exitCode) {
-            throw new ComposerError('The Composer process failed: ' . $bufferedOutput . $this->getBundledPackagesHint($exitCode, $useBundledPackages));
+            throw new ComposerError('The Composer process failed: ' . $bufferedOutput . $this->getBundledPackagesHint($exitCode, $useBundledPackages, null !== $castorPluginLockFile));
         }
 
         $this->logger->debug('Composer command was successful.', [
@@ -388,11 +388,6 @@ class Composer
         $lock = json_decode((string) file_get_contents($composerLockFile), true, 512, \JSON_THROW_ON_ERROR);
         $composerJson = json_decode((string) file_get_contents($composerJsonFile), true, 512, \JSON_THROW_ON_ERROR);
 
-        if (\is_array($composerJson) && $this->isCastorPlugin($composerJsonFile)) {
-            // Left out of the remote packages, see ComposerApplication
-            unset($composerJson['require-dev']);
-        }
-
         return $this->bundledPackages->findOutdatedInLock(\is_array($lock) ? $lock : [], \is_array($composerJson) ? $composerJson : []);
     }
 
@@ -431,10 +426,15 @@ class Composer
      * Points to the opt-out when the dependencies cannot be resolved: Composer
      * names the packages bundled with Castor itself, when they are involved.
      */
-    private function getBundledPackagesHint(int $exitCode, bool $useBundledPackages): string
+    private function getBundledPackagesHint(int $exitCode, bool $useBundledPackages, bool $castorPlugin = false): string
     {
         if (!$useBundledPackages || Installer::ERROR_DEPENDENCY_RESOLUTION_FAILED !== $exitCode) {
             return '';
+        }
+
+        if ($castorPlugin) {
+            // Its require-dev section often holds tools that do not run in Castor
+            return "\nThe packages of the require and require-dev sections of composer.json are installed for Castor. When some of them cannot be, list the packages the tasks of the repository need in a castor.composer.json file instead (see the documentation about plugins).";
         }
 
         return \sprintf("\nSet \"extra.castor.%s\" to false in castor.composer.json to ignore the packages bundled with Castor, at the risk of breaking it at runtime (see the documentation about remote imports).", BundledPackages::EXTRA_KEY);

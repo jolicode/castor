@@ -178,12 +178,16 @@ Projects requiring it can then no longer leave them out.
 The `castor-plugin` type is for its own repository, where you run its tasks
 while working on it: when there is no `castor.composer.json` file, Castor uses
 the `composer.json` file of a package of this type instead. It installs the
-packages of its `require` section in `.castor/vendor/`, locks them in a
+packages of its `require` and `require-dev` sections in `.castor/vendor/`, locks them in a
 `castor.composer.lock` file, and autoloads the files of the package from there,
 as in a project requiring it. `castor composer` works on this file too.
 
-Its `require-dev` section is left out: the tools you use to work on the package
-run from the usual `vendor/` directory, locked by its `composer.lock` file.
+Its `require-dev` section is installed too, as for any root package: the tasks
+of the repository can use these packages. When one of them cannot be installed
+with the packages bundled with Castor, like a tool requiring another version of
+a Symfony component, Castor stops with an error: list the packages the tasks
+need in a `castor.composer.json` file instead, which Castor then uses in place
+of the `composer.json` file.
 
 ## Manipulating castor composer file
 

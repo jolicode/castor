@@ -77,13 +77,22 @@ class RemotePackageAutoloadTest extends TaskTestCase
         $this->assertSame(0, $process->getExitCode(), $process->getErrorOutput());
         $this->assertStringContainsString('Hello from the package, checked', $process->getOutput());
         $this->assertStringNotContainsString(self::DEPRECATION, $process->getErrorOutput());
-        // Apart from the ones of its vendor directory, and without its dev requirements, which cannot be installed
+        // Apart from the ones of its vendor directory, with its dev requirements
         $this->assertFileExists($this->directory . '/package/castor.composer.lock');
         $this->assertFileDoesNotExist($this->directory . '/package/composer.lock');
+        $this->assertFileExists($this->directory . '/package/.castor/vendor/castor-test/functions/functions.php');
 
         $process = $this->runTask(['package:hello'], $this->directory . '/package', needRemote: true);
 
         $this->assertSame(0, $process->getExitCode(), $process->getErrorOutput());
         $this->assertStringContainsString('Hello from the package', $process->getOutput());
+    }
+
+    public function testACastorPluginWhoseDevRequirementsCannotBeInstalledPointsToCastorComposerJson(): void
+    {
+        $process = $this->runTask(['list'], $this->directory . '/conflicting', needRemote: true);
+
+        $this->assertSame(1, $process->getExitCode());
+        $this->assertStringContainsString('list the packages the tasks of the repository need in a castor.composer.json file instead', preg_replace('{\s+}', ' ', $process->getErrorOutput()) ?? '');
     }
 }
