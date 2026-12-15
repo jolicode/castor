@@ -15,6 +15,7 @@ use Castor\Console\Command\SelfUpdateCommand;
 use Castor\Console\Input\CommandLine;
 use Castor\Console\Output\VerbosityLevel;
 use Castor\Descriptor\DescriptorsCollection;
+use Castor\Descriptor\ListenerDescriptor;
 use Castor\Descriptor\TaskDescriptor;
 use Castor\Event\AfterBootEvent;
 use Castor\Event\BeforeBootEvent;
@@ -103,6 +104,20 @@ final class Kernel extends AbstractKernel
      * @var array<string, true>
      */
     private array $notImportedPackages = [];
+
+    /**
+     * The functions and the classes of the plugins registered, by name, for
+     * their next registrations.
+     *
+     * @var array<string, list<\ReflectionFunction|\ReflectionClass<object>>>
+     */
+    private array $pluginDefinitions = [];
+
+    /** @var array<string, string> The plugin defining each task, "" for the project, by name and by alias */
+    private array $taskNames = [];
+
+    /** The mount whose castor.php file is being loaded */
+    private ?Mount $loadingMount = null;
 
     /** @var array<string, true> The plugins registered while the remote packages are disabled, by name */
     private array $skippedPackages = [];
@@ -212,6 +227,15 @@ final class Kernel extends AbstractKernel
      * A plugin registered while the remote packages are disabled: the tasks
      * and listeners of the files it autoloads are not exposed.
      */
+    /**
+     * The prefix of the mount whose castor.php file is being loaded: the
+     * plugins it registers get it too, like its own tasks.
+     */
+    public function getLoadingNamespacePrefix(): ?string
+    {
+        return $this->loadingMount?->namespacePrefix;
+    }
+
     public function addSkippedPackage(string $package): void
     {
         $this->skippedPackages[$package] = true;
@@ -446,6 +470,13 @@ final class Kernel extends AbstractKernel
     {
         $c = Container::get();
 
+        // PHP defines a function only once: the next registrations of a
+        // plugin resolve its definitions again, for its tasks and its
+        // repeatable listeners
+        if ($mount->repeated && null !== $mount->package) {
+            return $this->pluginDefinitions[$mount->package] ?? [];
+        }
+
         $previousFunctions = get_defined_functions()['user'];
         $previousClasses = get_declared_classes();
 
@@ -468,12 +499,16 @@ final class Kernel extends AbstractKernel
 
         // The castor.php file of a plugin is the one of its own repository
         if (!$mount->plugin) {
+            $this->loadingMount = $mount;
+
             try {
                 $this->requireEntrypoint($mount, $c->importer);
             } catch (CouldNotFindEntrypointException $e) {
                 if (!$mount->allowEmptyEntrypoint) {
                     throw $e;
                 }
+            } finally {
+                $this->loadingMount = null;
             }
         }
 
@@ -488,6 +523,10 @@ final class Kernel extends AbstractKernel
                 ...$definitions,
             ];
             unset($this->pendingPackageDefinitions[$mount->package], $this->unclaimedPackageDefinitions[$mount->package]);
+        }
+
+        if ($mount->plugin && null !== $mount->package) {
+            $this->pluginDefinitions[$mount->package] = $definitions;
         }
 
         return $definitions;
@@ -531,12 +570,17 @@ final class Kernel extends AbstractKernel
             $descriptorsCollection->taskDescriptors,
             fn (TaskDescriptor $descriptor): bool => !$descriptor->taskAttribute->internal || (null === $mount->package && !isset($this->notImportedPackageDefinitions[$descriptor->function])),
         ));
+        // The next registrations of a plugin only add its tasks and its
+        // repeatable listeners
+        $listenerDescriptors = $mount->repeated
+            ? array_values(array_filter($descriptorsCollection->listenerDescriptors, static fn (ListenerDescriptor $descriptor): bool => $descriptor->asListener->repeatable))
+            : $descriptorsCollection->listenerDescriptors;
         $descriptorsCollection = new DescriptorsCollection(
             $mount->plugin ? [] : $descriptorsCollection->contextDescriptors,
             $mount->plugin ? [] : $descriptorsCollection->contextGeneratorDescriptors,
-            $descriptorsCollection->listenerDescriptors,
+            $listenerDescriptors,
             $mount->plugin ? $this->filterPluginTasks($mount, $taskDescriptors) : $taskDescriptors,
-            $descriptorsCollection->symfonyTaskDescriptors,
+            $mount->repeated ? [] : $descriptorsCollection->symfonyTaskDescriptors,
         );
 
         foreach ($descriptorsCollection->getDefinitions() as $definition) {
@@ -559,6 +603,11 @@ final class Kernel extends AbstractKernel
                 $taskDescriptor->workingDirectory = $mount->workingDirectory;
             }
             if ($mount->namespacePrefix) {
+                // Unlike the ones of a mounted directory, the aliases of a
+                // plugin get the prefix too: it may be registered several times
+                if ($mount->plugin) {
+                    $taskDescriptor->taskAttribute->aliases = array_map(static fn (string $alias): string => $mount->namespacePrefix . ':' . $alias, $taskDescriptor->taskAttribute->aliases);
+                }
                 if ($taskDescriptor->taskAttribute->namespace) {
                     $taskDescriptor->taskAttribute->namespace = $mount->namespacePrefix . ':' . $taskDescriptor->taskAttribute->namespace;
                 } else {
@@ -589,10 +638,48 @@ final class Kernel extends AbstractKernel
         );
         $c->eventDispatcher->dispatch($event);
 
+        foreach ($event->taskDescriptors as $taskDescriptor) {
+            $this->guardTaskName($mount, $taskDescriptor);
+        }
+
         $c->functionLoader->loadTasks(
             $event->taskDescriptors,
             $event->symfonyTaskDescriptors
         );
+    }
+
+    /**
+     * A task of a plugin and a task of the project, or of another plugin,
+     * cannot have the same name or alias, whatever the order they are loaded in.
+     */
+    private function guardTaskName(Mount $mount, TaskDescriptor $taskDescriptor): void
+    {
+        $attribute = $taskDescriptor->taskAttribute;
+        $name = $attribute->namespace ? $attribute->namespace . ':' . $attribute->name : $attribute->name;
+        $owner = $mount->plugin ? (string) $mount->package : '';
+
+        foreach ([$name, ...$attribute->aliases] as $commandName) {
+            $previousOwner = $this->taskNames[$commandName] ?? null;
+
+            // The tasks of the project may replace each other, as before
+            if (null === $previousOwner || ('' === $owner && '' === $previousOwner)) {
+                continue;
+            }
+
+            $subject = $commandName === $name ? \sprintf('The task "%s"', $name) : \sprintf('The alias "%s" of the task "%s"', $commandName, $name);
+
+            if ('' === $owner) {
+                throw new ImportError(\sprintf('%s of the project is already defined by the plugin "%s": filter the tasks of the plugin, or register it with a prefix.', $subject, $previousOwner));
+            }
+
+            $previous = '' === $previousOwner ? 'by the project' : \sprintf('by the plugin "%s"', $previousOwner);
+
+            throw new ImportError(\sprintf('%s of the plugin "%s" is already defined %s: register the plugin with another prefix, or filter its tasks.', $subject, $owner, $previous));
+        }
+
+        foreach ([$name, ...$attribute->aliases] as $commandName) {
+            $this->taskNames[$commandName] = $owner;
+        }
     }
 
     /**

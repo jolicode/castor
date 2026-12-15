@@ -15,7 +15,13 @@ use Symfony\Component\Filesystem\Path;
  */
 class PluginRegistrar
 {
-    /** @var array<string, ?string> The plugins registered, by name, with their prefix */
+    /**
+     * The prefixes each plugin is registered with, by name: a plugin can be
+     * registered several times, like once per application of a monorepo, but
+     * only once with the same prefix.
+     *
+     * @var array<string, list<?string>>
+     */
     private array $plugins = [];
 
     public function __construct(
@@ -38,18 +44,6 @@ class PluginRegistrar
             throw new \InvalidArgumentException(\sprintf('The plugin "%s" must be the name of a package, like "vendor/package".', $package));
         }
 
-        if (\array_key_exists($package, $this->plugins)) {
-            if ($this->plugins[$package] !== $namespacePrefix) {
-                throw new ImportError(\sprintf('The plugin "%s" is already registered %s, it cannot be registered %s too.', $package, self::describePrefix($this->plugins[$package]), self::describePrefix($namespacePrefix)));
-            }
-
-            if (null !== $taskFilter || null !== $mount) {
-                throw new ImportError(\sprintf('The plugin "%s" is already registered, it cannot be registered again with a task filter or a mount.', $package));
-            }
-
-            return;
-        }
-
         $workingDirectory = null;
 
         if (null !== $mount) {
@@ -60,7 +54,19 @@ class PluginRegistrar
             }
         }
 
-        $this->plugins[$package] = $namespacePrefix;
+        // A plugin registered by a mounted directory gets its prefix, like its tasks
+        if (null !== $mountPrefix = $this->kernel->getLoadingNamespacePrefix()) {
+            $namespacePrefix = null === $namespacePrefix ? $mountPrefix : $mountPrefix . ':' . $namespacePrefix;
+        }
+
+        if (\in_array($namespacePrefix, $this->plugins[$package] ?? [], true)) {
+            $registered = null === $namespacePrefix ? 'without prefix' : \sprintf('with the prefix "%s"', $namespacePrefix);
+
+            throw new ImportError(\sprintf('The plugin "%s" is already registered %s: register it once, or with another prefix.', $package, $registered));
+        }
+
+        $repeated = isset($this->plugins[$package]);
+        $this->plugins[$package][] = $namespacePrefix;
 
         if (!$packageDirectory = $this->composer->findInstalledPackage($package)) {
             // The remote packages are disabled, but their autoloader may be loaded
@@ -77,12 +83,8 @@ class PluginRegistrar
             workingDirectory: $workingDirectory,
             package: $package,
             plugin: true,
+            repeated: $repeated,
             taskFilter: null === $taskFilter ? null : $taskFilter(...),
         ));
-    }
-
-    private static function describePrefix(?string $namespacePrefix): string
-    {
-        return null === $namespacePrefix ? 'without prefix' : \sprintf('with the prefix "%s"', $namespacePrefix);
     }
 }
