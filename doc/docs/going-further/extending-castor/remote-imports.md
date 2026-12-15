@@ -127,14 +127,7 @@ See [plugins](plugins.md) to prefix its tasks, or write your own plugin.
 > [!WARNING]
 > The tasks, contexts and listeners of the files a package autoloads are still
 > loaded when the package is not registered, with a deprecation: Castor 2.0 will
-> only load them when the package is [registered as a plugin](plugins.md),
-> imported or mounted.
-
-When the tasks of its own repository need packages its users must not get, like
-a Markdown parser to build its website, list them in a `castor.composer.json`
-file instead, as in any other project: Castor then installs the plugin itself
-from its own directory, with these packages, so that its tasks are there as in a
-project requiring it. There is no need to require the plugin in this file.
+> only load them when the package is [registered as a plugin](plugins.md).
 
 ## Manipulating castor composer file
 

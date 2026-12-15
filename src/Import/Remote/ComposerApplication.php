@@ -56,12 +56,8 @@ final class ComposerApplication extends BaseApplication
 
         if (null !== $this->castorPluginLockFile) {
             // The composer.lock of the plugin locks the packages of its vendor/
-            // directory, with its dev requirements: the tools of its
-            // development, which do not run in Castor
-            $package = $composer->getPackage();
-            $package->setDevRequires([]);
-            $package->setDevAutoload([]);
-
+            // directory: its dev requirements are installed in .castor/vendor/
+            // too, resolved against the packages bundled with Castor
             $io = $this->getIO();
             $composer->setLocker(new Locker($io, new JsonFile($this->castorPluginLockFile, null, $io), $composer->getInstallationManager(), (string) file_get_contents(Factory::getComposerFile()), $composer->getLoop()->getProcessExecutor()));
         }
