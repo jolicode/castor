@@ -1,5 +1,5 @@
 In castor.php line XXXX:
 
-  The package "foo/bar" is not installed, make sure you required it in your castor.composer.json file.
+  The package "foo/bar" is not installed, require it with "castor composer require foo/bar".
 
 
