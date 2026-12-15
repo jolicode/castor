@@ -15,6 +15,7 @@ use Castor\Console\Command\SelfUpdateCommand;
 use Castor\Console\Input\CommandLine;
 use Castor\Console\Output\VerbosityLevel;
 use Castor\Descriptor\DescriptorsCollection;
+use Castor\Descriptor\TaskDescriptor;
 use Castor\Event\AfterBootEvent;
 use Castor\Event\BeforeBootEvent;
 use Castor\Event\FunctionsResolvedEvent;
@@ -502,16 +503,18 @@ final class Kernel extends AbstractKernel
 
         $descriptorsCollection = $c->functionResolver->resolveFunctions($definitions);
 
-        if ($mount->plugin) {
-            // The contexts of a plugin are the ones of its own repository
-            $descriptorsCollection = new DescriptorsCollection(
-                [],
-                [],
-                $descriptorsCollection->listenerDescriptors,
+        // The contexts of a plugin, and the internal tasks of a package, are
+        // the ones of its own repository
+        $descriptorsCollection = new DescriptorsCollection(
+            $mount->plugin ? [] : $descriptorsCollection->contextDescriptors,
+            $mount->plugin ? [] : $descriptorsCollection->contextGeneratorDescriptors,
+            $descriptorsCollection->listenerDescriptors,
+            array_values(array_filter(
                 $descriptorsCollection->taskDescriptors,
-                $descriptorsCollection->symfonyTaskDescriptors,
-            );
-        }
+                fn (TaskDescriptor $descriptor): bool => !$descriptor->taskAttribute->internal || (null === $mount->package && !isset($this->notImportedPackageDefinitions[$descriptor->function])),
+            )),
+            $descriptorsCollection->symfonyTaskDescriptors,
+        );
 
         foreach ($descriptorsCollection->getDefinitions() as $definition) {
             if (isset($this->notImportedPackageDefinitions[$definition])) {
