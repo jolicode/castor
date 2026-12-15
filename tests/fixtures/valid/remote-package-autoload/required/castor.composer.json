@@ -2,10 +2,6 @@
     "repositories": [
         {
             "type": "path",
-            "url": "../exposed"
-        },
-        {
-            "type": "path",
             "url": "../functions"
         },
         {
@@ -17,7 +13,6 @@
         }
     ],
     "require": {
-        "castor-test/exposed": "*@dev",
         "castor-test/functions": "*@dev",
         "castor-test/package": "*@dev"
     }
