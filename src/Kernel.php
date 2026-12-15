@@ -436,7 +436,7 @@ final class Kernel extends AbstractKernel
                 [],
                 [],
                 $this->filterPluginListeners($mount, array_values(array_filter($descriptorsCollection->listenerDescriptors, static fn (ListenerDescriptor $descriptor): bool => $descriptor->asListener->repeatable))),
-                $this->filterPluginTasks($mount, $descriptorsCollection->taskDescriptors),
+                $this->filterPluginTasks($mount, array_values(array_filter($descriptorsCollection->taskDescriptors, static fn (TaskDescriptor $descriptor): bool => !$descriptor->taskAttribute->internal))),
                 [],
             );
         } else {
@@ -565,16 +565,19 @@ final class Kernel extends AbstractKernel
 
         $descriptorsCollection = $c->functionResolver->resolveFunctions($definitions);
 
-        if ($mount->plugin) {
-            // The contexts of a plugin are the ones of its own repository
-            $descriptorsCollection = new DescriptorsCollection(
-                [],
-                [],
-                $this->filterPluginListeners($mount, $descriptorsCollection->listenerDescriptors),
-                $this->filterPluginTasks($mount, $descriptorsCollection->taskDescriptors),
-                $descriptorsCollection->symfonyTaskDescriptors,
-            );
-        }
+        // The contexts of a plugin, and the internal tasks of a package, are
+        // the ones of its own repository
+        $taskDescriptors = array_values(array_filter(
+            $descriptorsCollection->taskDescriptors,
+            fn (TaskDescriptor $descriptor): bool => !$descriptor->taskAttribute->internal || (null === $mount->package && !isset($this->notImportedPackageDefinitions[$descriptor->function])),
+        ));
+        $descriptorsCollection = new DescriptorsCollection(
+            $mount->plugin ? [] : $descriptorsCollection->contextDescriptors,
+            $mount->plugin ? [] : $descriptorsCollection->contextGeneratorDescriptors,
+            $mount->plugin ? $this->filterPluginListeners($mount, $descriptorsCollection->listenerDescriptors) : $descriptorsCollection->listenerDescriptors,
+            $mount->plugin ? $this->filterPluginTasks($mount, $taskDescriptors) : $taskDescriptors,
+            $descriptorsCollection->symfonyTaskDescriptors,
+        );
 
         return $descriptorsCollection;
     }
