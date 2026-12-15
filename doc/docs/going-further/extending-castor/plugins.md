@@ -212,15 +212,21 @@ function check_environment(BeforeExecuteTaskEvent $event): void
 The `castor-plugin` type is for the repository of the plugin, where you run its
 tasks while working on it: when there is no `castor.composer.json` file, Castor
 uses the `composer.json` file of a package of this type instead. It installs the
-packages of its `require` section in `.castor/vendor/`, locks them in a
-`castor.composer.lock` file, and autoloads the files of the package from there,
+packages of its `require` and `require-dev` sections in `.castor/vendor/`, locks
+them in a `castor.composer.lock` file, and autoloads the files of the package from there,
 as in a project requiring it. `castor composer` works on this file too.
 
 `castor composer require` also uses this type to know that a package is a
 plugin, and offer to register it.
 
-Its `require-dev` section is left out: the tools you use to work on the package
-run from the usual `vendor/` directory, locked by its `composer.lock` file.
+Its `require-dev` section is installed too, as for any root package: the tasks
+of the repository can use these packages. When one of them cannot be installed
+with the packages bundled with Castor, like a tool requiring another version of
+a Symfony component, Castor stops with an error: list the packages the tasks
+need in a `castor.composer.json` file instead, as in any other project. Castor
+then installs the plugin itself from its own directory, with these packages, so
+that its tasks are there as in a project requiring it: there is no need to
+require the plugin in this file.
 
 ## Migrating from `import()` and `mount()`
 
