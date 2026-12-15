@@ -20,28 +20,22 @@ class CompileCommand extends Command
 {
     // When something **important** related to the compilation changed, increase
     // this version to invalidate the cache
-    private const CACHE_VERSION = '5';
-    private const DEFAULT_SPC_VERSION = '2.8.5';
+    private const CACHE_VERSION = '6';
+    private const DEFAULT_SPC_VERSION = '3.0.1';
 
     /**
      * SHA-256 checksums of the static-php-cli (spc) archives, by version and
      * target, computed from the assets of the GitHub releases. The download
      * is checked against them, or against --spc-sha256 for other versions.
+     * Only 3.x versions are supported: the spc command line changed in 3.0.
      */
     private const array SPC_CHECKSUMS = [
-        '2.8.2' => [
-            'linux-x86_64' => '42b410182875ed2076e147db63c6c17f7feb4ba77652b4bb24ae06adb40747dd',
-            'linux-aarch64' => '28206b05c4028826615c6cd348831d7c5025ffd0e57a9309a4aa04c51fe35d58',
-            'macos-x86_64' => 'c98e6059e6e64bfe8710cd76186598bf51dc3ccfe4cafcc504c471d4fc8e3f07',
-            'macos-aarch64' => 'c934c323df75b6b5d258a90a85e204479341217b23819fcf5546845d8579e39e',
-        ],
-        // 2.8.4 is the first version to link zlib in the Windows micro SAPI
-        '2.8.5' => [
-            'linux-x86_64' => '523ba4279c54c7a377156c0dd3a36adf92ee64b01e9a7f5e9e2ec084b8e458e5',
-            'linux-aarch64' => '675a3840dcdc4ed041fe20eaa54310ce019a9984c1c03951df9ec66df5795213',
-            'macos-x86_64' => 'e8b798048f62ca4960764196543b60ae703f7174aa418824cf542aeec1d2cd6a',
-            'macos-aarch64' => 'acf2f25d56d0cbf8e65aa82e5054fef555f7be7c5c38046c6e0819f266d83225',
-            'windows-x86_64' => '425b54ab857e21409c1fd9b818899ffebabd1e2817ef0a0ed5ae8a3d9f5b463b',
+        '3.0.1' => [
+            'linux-x86_64' => '5997fa626bd625b48e677fce87e5be64183b53f3ac8cb3445c8fa187a47dbdc0',
+            'linux-aarch64' => '9f1b71dcc4c9e163e61af52b55a2872403cc7d011426a7e3269ec8212c4fad25',
+            'macos-x86_64' => '172cc20a4d24cb6a838d353394d8d514f278bf4a337e67692f10abb2f4bc04f2',
+            'macos-aarch64' => 'a69cdcfa0386dcc95e1899a9dcc35af5cb50ee520fc522f36886214efbdf4a47',
+            'windows-x86_64' => 'e75f4db024fa102ca0dfcbcfb7bb82b99b04f124756e9ebf70e5507fb9a5cb6d',
         ],
     ];
 
@@ -65,7 +59,7 @@ class CompileCommand extends Command
             ->addOption('os', null, InputOption::VALUE_REQUIRED, 'Target OS for PHP compilation', 'linux', ['linux', 'macos', 'windows'])
             ->addOption('arch', null, InputOption::VALUE_REQUIRED, 'Target architecture for PHP compilation', 'x86_64', ['x86_64', 'aarch64'])
             ->addOption('php-version', null, InputOption::VALUE_REQUIRED, 'PHP version in major.minor format', '8.5')
-            ->addOption('php-extensions', null, InputOption::VALUE_REQUIRED, 'PHP extensions required, in a comma-separated format. Defaults are the minimum required to run a basic "Hello World" task in Castor.', 'mbstring,phar,posix,tokenizer,curl,filter,openssl')
+            ->addOption('php-extensions', null, InputOption::VALUE_REQUIRED, 'PHP extensions required, in a comma-separated format. Defaults are the minimum required to run a basic "Hello World" task in Castor.', 'mbstring,phar,zlib,posix,tokenizer,curl,filter,openssl')
             ->addOption('php-ini-file', 'N', InputOption::VALUE_REQUIRED, 'ini file to inject into micro.sfx when combining')
             ->addOption('php-rebuild', null, InputOption::VALUE_NONE, 'Ignore cache and force PHP build compilation.')
             ->addOption('php-cli', null, InputOption::VALUE_NONE, 'Also build a PHP CLI and embed it in the binary, for what the binary cannot do by itself, like running the built-in web server.')
@@ -107,21 +101,11 @@ class CompileCommand extends Command
         ) {
             $this->installPHPBuildTools($spcBinaryPath, $spcBinaryDir, $io);
 
-            $phpExtensions = $input->getOption('php-extensions');
-
-            $this->downloadPHPSourceDeps(
-                $spcBinaryPath,
-                $phpExtensions,
-                $input->getOption('php-version'),
-                $spcBinaryDir,
-                $io
-            );
-
             $this->buildPHP(
                 $spcBinaryPath,
-                $phpExtensions,
+                $input->getOption('php-extensions'),
+                $input->getOption('php-version'),
                 $embedPHPCli ? ['--build-micro', '--build-cli'] : ['--build-micro'],
-                $os,
                 $spcBinaryDir,
                 $io,
                 $output->getVerbosity() >= OutputInterface::VERBOSITY_DEBUG,
@@ -246,50 +230,29 @@ class CompileCommand extends Command
         });
     }
 
-    private function downloadPHPSourceDeps(string $spcBinaryPath, mixed $phpExtensions, mixed $phpVersion, string $spcBinaryDir, SymfonyStyle $io): void
-    {
-        $downloadProcess = new Process(
-            command: [
-                $spcBinaryPath, 'download',
-                '--for-extensions=' . $phpExtensions,
-                '--with-php=' . $phpVersion,
-                '--prefer-pre-built',
-            ],
-            cwd: $spcBinaryDir,
-            timeout: null,
-        );
-        $io->text('Running command: ' . $downloadProcess->getCommandLine());
-        $downloadProcess->mustRun(static function (string $type, string $buffer): void {
-            echo $buffer;
-        });
-    }
-
-    /** @param list<string> $sapiOptions */
-    private function buildPHP(string $spcBinaryPath, mixed $phpExtensions, array $sapiOptions, mixed $os, string $spcBinaryDir, SymfonyStyle $io, bool $debug = false): void
+    /**
+     * The build command of static-php-cli 3 downloads the sources and the
+     * pre-built libraries it misses by itself.
+     *
+     * @param list<string> $sapiOptions
+     */
+    private function buildPHP(string $spcBinaryPath, string $phpExtensions, string $phpVersion, array $sapiOptions, string $spcBinaryDir, SymfonyStyle $io, bool $debug = false): void
     {
         $command = [
             $spcBinaryPath, 'build', $phpExtensions,
             ...$sapiOptions,
+            '--with-micro-fake-cli',
+            '--dl-with-php=' . $phpVersion,
+            '--dl-prefer-binary',
         ];
 
-        // The option breaks the nmake command line of static-php-cli 2.8.x on
-        // Windows (a stray quote in its CFLAGS_MICRO), and nothing in Castor
-        // depends on the SAPI name
-        if ('windows' !== $os) {
-            $command[] = '--with-micro-fake-cli';
-        }
-
         if ($debug) {
-            $command[] = '--debug';
+            $command[] = '-vvv';
         }
 
         $buildProcess = new Process(
             command: $command,
             cwd: $spcBinaryDir,
-            env: ('linux' === $os) ? [
-                'OPENSSL_LIBS' => '-l:libssl.a -l:libcrypto.a -ldl -lpthread',
-                'OPENSSL_CFLAGS' => \sprintf('-I%s/source/openssl/include', $spcBinaryDir),
-            ] : [],
             timeout: null,
         );
         $io->text('Running command: ' . $buildProcess->getCommandLine());
