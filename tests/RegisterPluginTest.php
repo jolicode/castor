@@ -117,17 +117,63 @@ class RegisterPluginTest extends TaskTestCase
         $this->assertStringNotContainsString('plugin:hello', $process->getOutput());
     }
 
-    private function writeCastorFile(string $code): void
+    public function testRequiringAPluginRegistersItInTheCastorFile(): void
     {
-        file_put_contents($this->directory . '/registered/castor.php', <<<PHP
+        $this->writeCastorFile('', 'required');
+        $castorFile = $this->directory . '/required/castor.php';
+
+        $process = $this->runTask(['composer', 'require', 'castor-test/plugin:*@dev'], $this->directory . '/required', needRemote: true, env: ['SHELL_INTERACTIVE' => '1'], input: "\n");
+
+        $this->assertSame(0, $process->getExitCode(), $process->getErrorOutput());
+        $this->assertStringContainsString('Added "register_plugin(\'castor-test/plugin\');" to castor.php.', preg_replace('{\s+}', ' ', $process->getErrorOutput()) ?? '');
+        $this->assertStringEqualsFile($castorFile, <<<'PHP'
+            <?php
+
+            \defined('CASTOR_USE_CHDIR') || \define('CASTOR_USE_CHDIR', true);
+
+            use function Castor\register_plugin;
+
+            register_plugin('castor-test/plugin');
+
+            PHP);
+
+        $process = $this->runTask(['plugin:hello'], $this->directory . '/required', needRemote: true);
+
+        $this->assertSame(0, $process->getExitCode(), $process->getErrorOutput());
+        $this->assertStringContainsString('Hello from the plugin', $process->getOutput());
+
+        // Removing it only reminds to remove the call
+        $code = (string) file_get_contents($castorFile);
+        $process = $this->runTask(['--no-remote', 'composer', 'remove', 'castor-test/plugin'], $this->directory . '/required', needRemote: true);
+
+        $this->assertSame(0, $process->getExitCode(), $process->getErrorOutput());
+        $this->assertStringContainsString('The package "castor-test/plugin" is no longer required: remove its "register_plugin()" call from castor.php', preg_replace('{\s+}', ' ', str_replace("\n !", "\n", $process->getErrorOutput())) ?? '');
+        $this->assertStringEqualsFile($castorFile, $code);
+    }
+
+    public function testRequiringAPluginWithoutInteractionTellsHowToRegisterIt(): void
+    {
+        $this->writeCastorFile('', 'required');
+        $castorFile = $this->directory . '/required/castor.php';
+        $code = (string) file_get_contents($castorFile);
+
+        $process = $this->runTask(['composer', 'require', 'castor-test/plugin:*@dev', '--no-interaction'], $this->directory . '/required', needRemote: true);
+
+        $this->assertSame(0, $process->getExitCode(), $process->getErrorOutput());
+        // Without the borders of the note
+        $this->assertStringContainsString('add "use function Castor\register_plugin;" and "register_plugin(\'castor-test/plugin\');" to your castor.php file', preg_replace('{\s+}', ' ', str_replace("\n !", "\n", $process->getErrorOutput())) ?? '');
+        $this->assertStringEqualsFile($castorFile, $code);
+    }
+
+    private function writeCastorFile(string $code, string $directory = 'registered'): void
+    {
+        $use = '' === $code ? '' : "\nuse function Castor\\register_plugin;\n\n" . $code . "\n";
+
+        file_put_contents($this->directory . '/' . $directory . '/castor.php', <<<PHP
             <?php
 
             \\defined('CASTOR_USE_CHDIR') || \\define('CASTOR_USE_CHDIR', true);
-
-            use function Castor\\register_plugin;
-
-            {$code}
-
+            {$use}
             PHP);
     }
 }

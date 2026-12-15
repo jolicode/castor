@@ -13,6 +13,10 @@
             "url": "../package"
         },
         {
+            "type": "path",
+            "url": "../plugin"
+        },
+        {
             "packagist.org": false
         }
     ],
