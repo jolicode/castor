@@ -123,3 +123,20 @@ as in a project requiring it. `castor composer` works on this file too.
 
 Its `require-dev` section is left out: the tools you use to work on the package
 run from the usual `vendor/` directory, locked by its `composer.lock` file.
+
+## Migrating from `import()` and `mount()`
+
+Before Castor 1.10, a package was loaded with `import('composer://vendor/package')`
+or `mount('composer://vendor/package')`. Both are deprecated, and removed in
+Castor 2.0:
+
+| Before                                                   | After                                                                                     |
+|----------------------------------------------------------|-------------------------------------------------------------------------------------------|
+| `import('composer://vendor/package')`                    | `register_plugin('vendor/package')`                                                       |
+| `import('composer://vendor/package', file: 'tasks.php')` | `register_plugin('vendor/package')`, once the package autoloads `tasks.php`               |
+| `mount('composer://vendor/package', 'app')`              | `register_plugin('vendor/package', prefix: 'app')`                                        |
+
+Until Castor 2.0, they keep their behavior: they load the `castor.php` file of
+the package (or the `file` given) and its contexts, and `mount()` runs its tasks
+in the directory of the package. `register_plugin()` does none of this: what a
+plugin exposes is what it autoloads.
