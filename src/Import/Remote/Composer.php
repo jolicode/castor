@@ -184,26 +184,41 @@ class Composer
             return null;
         }
 
+        $package = $this->getPackageName($path);
+
+        if (!$packageDirectory = $this->findInstalledPackage($package)) {
+            return null;
+        }
+
+        if ($file && !file_exists($packageDirectory . '/' . $file)) {
+            throw new ImportError(\sprintf('The file "%s" does not exist in the package "%s".', $file, $package));
+        }
+
+        return $packageDirectory;
+    }
+
+    /**
+     * Returns the directory of an installed package, like "vendor/package",
+     * or null when the remote packages are disabled (which is logged).
+     *
+     * @throws ImportError When the package is not installed
+     */
+    public function findInstalledPackage(string $package): ?string
+    {
         if ($this->skippedForCompletion) {
-            $this->logger->debug(\sprintf('Could not import "%s": Remote packages are not installed during a shell completion.', $path));
+            $this->logger->debug(\sprintf('Could not import "%s": Remote packages are not installed during a shell completion.', $package));
 
             return null;
         }
 
         if (!$this->isRemoteAllowed()) {
-            $this->logger->warning(\sprintf('Could not import "%s": Remote imports are disabled.', $path));
+            $this->logger->warning(\sprintf('Could not import "%s": Remote imports are disabled.', $package));
 
             return null;
         }
 
-        $package = $this->getPackageName($path);
-
         if (!$packageDirectory = $this->findPackageDirectory($package)) {
-            throw new ImportError(\sprintf('The package "%s" is not installed, make sure you required it in your castor.composer.json file.', $package));
-        }
-
-        if ($file && !file_exists($packageDirectory . '/' . $file)) {
-            throw new ImportError(\sprintf('The file "%s" does not exist in the package "%s".', $file, $package));
+            throw new ImportError(\sprintf('The package "%s" is not installed, require it with "%s composer require %s".', $package, self::getBinaryName(), $package));
         }
 
         return $packageDirectory;
@@ -315,6 +330,17 @@ class Composer
             'args' => implode(' ', $args),
             'output' => $bufferedOutput,
         ]);
+    }
+
+    /**
+     * The name of the binary running Castor, like "castor" or
+     * "castor.linux-amd64", to tell which command to run.
+     */
+    private static function getBinaryName(): string
+    {
+        $binary = $_SERVER['argv'][0] ?? null;
+
+        return \is_string($binary) && '' !== $binary ? basename($binary) : 'castor';
     }
 
     private function writeInstalled(string $path, string $composerLockFile): void
