@@ -23,7 +23,7 @@
 ### Deprecations
 
 * Deprecate the `data`, `environment`, `workingDirectory`, `tty`, `pty`, `timeout`, `quiet`, `allowFailure` and `notify` arguments of `with()`: give these options to the context instead, `with($callback, context: context(pty: false))`. Unlike these arguments, `context()` starts from the current context, not from a new one
-* Deprecate loading the tasks, contexts and listeners of the files a package autoloads when it is not imported: import it with `import('composer://vendor/package')`, Castor 2.0 will only load them then, or when the package sets `extra.castor.expose-without-import`
+* Deprecate loading the tasks, contexts and listeners of the files a package autoloads when it is not registered: register it with `register_plugin('vendor/package')` to keep its tasks and listeners, Castor 2.0 will only load them then, or when the package sets `extra.castor.expose-without-import`
 * Deprecate the `quiet`, `allowFailure`, `notify` and `timeout` arguments of `ssh_run()`, `ssh_upload()` and `ssh_download()`: give these options to the context instead, `ssh_run('ls', host: 'server', context: context(quiet: true, allowFailure: false, notify: null, timeout: null))`: a given context is used as is, its options are not reset
 
 ### Fixes

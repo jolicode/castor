@@ -6,7 +6,7 @@ use Symfony\Component\Filesystem\Filesystem;
 
 class RemotePackageAutoloadTest extends TaskTestCase
 {
-    private const string DEPRECATION = 'Loading the tasks, contexts and listeners the package "castor-test/package" autoloads without importing it is deprecated';
+    private const string DEPRECATION = 'Loading the tasks, contexts and listeners the package "castor-test/package" autoloads without registering it is deprecated';
 
     private string $directory;
 
