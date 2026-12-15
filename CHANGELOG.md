@@ -9,6 +9,7 @@
 * Load the tasks, contexts and listeners of the files a package autoloads when it is imported or mounted, so a package no longer needs a `castor.php` file, even to be mounted
 * Load the tasks, contexts and listeners of the files a package autoloads as soon as a project requires it when its `composer.json` file sets `extra.castor.expose-without-import` to `true`
 * Read the `composer.json` file of a package of type `castor-plugin` in its own repository, when there is no `castor.composer.json` file: the packages of its `require` section are installed in `.castor/vendor/` and locked in `castor.composer.lock`, and its files are autoloaded from there
+* Install a package of type `castor-plugin` from its own directory in its own repository when it has a `castor.composer.json` file, for the packages of its tooling, so that it does not need to require itself
 * Look for the package given to `import()` or `mount()` in the vendor directories of the mounted directories too, so a mounted directory can import the packages of its own `castor.composer.json`
 * Add `withStdioInherited()` to the context, to run a process on the standard input, output and error of Castor, like from a shell script: it sees the real terminal and its size, or the redirections
 * Add the `CASTOR_STDIO_INHERITED` environment variable, to inherit the standard streams in every context for the early adopters: `withStdioInherited()` and `withStdioInherited(false)` still decide for a context
