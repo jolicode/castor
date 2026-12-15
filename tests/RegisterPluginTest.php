@@ -162,6 +162,19 @@ class RegisterPluginTest extends TaskTestCase
         $this->assertStringContainsString('[plugin repeatable listener] in ' . $b . "\n", $process->getOutput());
     }
 
+    public function testAListenerFilterKeepsSomeListeners(): void
+    {
+        $this->writeCastorFile("register_plugin('castor-test/plugin', listenerFilter: fn (Castor\\Attribute\\AsListener \$listener, ReflectionFunction \$function): bool => \$listener->repeatable);");
+
+        $process = $this->runTask(['plugin:hello'], $this->directory . '/registered', needRemote: true);
+
+        $this->assertSame(0, $process->getExitCode(), $process->getErrorOutput());
+        $this->assertStringNotContainsString('[plugin listener]', $process->getOutput());
+        $this->assertStringContainsString('[plugin repeatable listener]', $process->getOutput());
+        // The tasks are kept
+        $this->assertStringContainsString('Hello from the plugin', $process->getOutput());
+    }
+
     public function testThePrefixOfAPluginIsPrependedToTheAliasesOfItsTasks(): void
     {
         $this->writeCastorFile("register_plugin('castor-test/plugin', namespacePrefix: 'a');\nregister_plugin('castor-test/plugin', namespacePrefix: 'b');");
@@ -344,6 +357,10 @@ class RegisterPluginTest extends TaskTestCase
         yield 'task of a directory mounted after the plugin' => [
             "register_plugin('castor-test/plugin'); mount(__DIR__ . '/sub');",
             'The task "plugin:hello" of the project is already defined by the plugin "castor-test/plugin": filter the tasks of the plugin, or register it with a prefix.',
+        ];
+        yield 'listener filter not returning a bool' => [
+            "register_plugin('castor-test/plugin', listenerFilter: fn () => null);",
+            'The listener filter of the plugin "castor-test/plugin" must return a bool, "null" returned.',
         ];
         yield 'not a package name' => [
             "register_plugin('plugin');",
