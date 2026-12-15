@@ -49,6 +49,7 @@ class RemotePackageAutoloadTest extends TaskTestCase
         $this->assertSame(0, $process->getExitCode(), $process->getErrorOutput());
         $this->assertStringContainsString('Hello from the package', $process->getOutput());
         $this->assertStringNotContainsString(self::DEPRECATION, $process->getErrorOutput());
+        $this->assertStringContainsString('Importing a package with "import(\'composer://castor-test/package\')" is deprecated, use "register_plugin(\'castor-test/package\')" instead', $process->getErrorOutput());
     }
 
     public function testMountingAPackageGivesItsPrefixAndItsWorkingDirectoryToTheTasksItAutoloads(): void
@@ -59,6 +60,7 @@ class RemotePackageAutoloadTest extends TaskTestCase
         $this->assertStringContainsString('Hello from the package', $process->getOutput());
         $this->assertStringContainsString('Working directory: ' . realpath($this->directory . '/package') . "\n", $process->getOutput());
         $this->assertStringNotContainsString(self::DEPRECATION, $process->getErrorOutput());
+        $this->assertStringContainsString('Mounting a package with "mount(\'composer://castor-test/package\')" is deprecated, use "register_plugin(\'castor-test/package\', namespacePrefix: \'mounted\')" instead', $process->getErrorOutput());
     }
 
     public function testThePackagesOfACastorPluginAreTheOnesOfItsComposerJsonInItsOwnRepository(): void
