@@ -1,7 +1,7 @@
 ---
 description: >
   Learn how to use the tasks and listeners of a Castor plugin with
-  `register_plugin()`, prefix its tasks, and how to write a plugin.
+  `register_plugin()`, prefix and filter its tasks, and how to write a plugin.
 ---
 
 # Plugins
@@ -64,6 +64,37 @@ same events.
 
 A plugin is registered once, with a single prefix: registering it again with
 another prefix stops Castor with an error.
+
+### Keeping only some tasks of a plugin
+
+The `taskFilter` argument decides which tasks of the plugin the project keeps.
+`TaskFilter::only()` keeps the tasks matching one of the patterns, and
+`TaskFilter::except()` the ones matching none of them:
+
+```php
+use Castor\TaskFilter;
+
+use function Castor\register_plugin;
+
+register_plugin('vendor/package', taskFilter: TaskFilter::only('qa:*'));
+register_plugin('vendor/other', taskFilter: TaskFilter::except('docker:build', 'docker:push'));
+```
+
+The patterns match the full name of the task, before the prefix of the plugin:
+`*` matches any characters, `:` included.
+
+The filter can also be a callback, which receives the `AsTask` attribute of each
+task, and returns whether to keep it:
+
+```php
+use Castor\Attribute\AsTask;
+
+use function Castor\register_plugin;
+
+register_plugin('vendor/package', taskFilter: fn (AsTask $task): bool => 'qa' === $task->namespace);
+```
+
+The listeners of the plugin are always kept.
 
 ### Working directory
 
