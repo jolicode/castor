@@ -16,6 +16,7 @@
 * Add a `context` argument to `ssh_run()`, `ssh_upload()` and `ssh_download()`: their TTY and PTY are still always disabled
 * Support the parameters of a task typed with a backed enum: the value typed is turned into the matching case, the values of the cases are suggested by the shell completion and listed in the help
 * Add the `job()` function to organize the output of a part of a task in a job, like the named functions given to `parallel()`, and `get_job()` to get the job the code runs in, whose `setStatus()` method sets a text shown next to its name, and in its failure: in an interactive terminal, a job that runs again reuses its block, and the jobs of all the `parallel()` calls share the same display
+* Add a `wait_for_http_request()` function, to wait for the browser that an OAuth provider sends back to a loopback redirect URI, or for the last page of a form served by `serve_php()`, and get the query parameters of the redirect or the fields of the form
 
 ### Deprecations
 

@@ -1,0 +1,34 @@
+/* color-scheme gives the dark mode, and the page sets --accent to the color picked */
+:root {
+    --accent: #2f6fdb;
+    accent-color: var(--accent);
+    color-scheme: light dark;
+    font: 1.125rem/1.5 system-ui, sans-serif;
+}
+
+body {
+    max-width: 26rem;
+    margin: 15vh auto;
+    padding: 0 1rem;
+}
+
+input, progress {
+    box-sizing: border-box;
+    width: 100%;
+}
+
+input, button {
+    font: inherit;
+}
+
+input[type="color"] {
+    height: 5rem;
+}
+
+button {
+    padding: .4em 1.2em;
+    border: 0;
+    border-radius: .4em;
+    background: var(--accent);
+    color: #fff;
+}

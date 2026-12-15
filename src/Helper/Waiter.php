@@ -7,6 +7,7 @@ use Castor\Exception\ExecutableNotFoundException;
 use Castor\Exception\WaitFor\DockerContainerStateException;
 use Castor\Exception\WaitFor\ExitedBeforeTimeoutException;
 use Castor\Exception\WaitFor\TimeoutReachedException;
+use Castor\Runner\PhpServerRunner;
 use Castor\Runner\ProcessRunner;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
@@ -22,6 +23,7 @@ final readonly class Waiter
     public function __construct(
         private HttpClientInterface $httpClient,
         private ProcessRunner $processRunner,
+        private PhpServerRunner $phpServerRunner,
         private ContextRegistry $contextRegistry,
         private LoggerInterface $logger = new NullLogger(),
     ) {
@@ -218,6 +220,56 @@ final readonly class Waiter
             intervalMs: $intervalMs,
             message: $message ?? "Waiting for URL \"{$url}\" to return HTTP response...",
         );
+    }
+
+    /**
+     * @return array<int|string, array<mixed>|string>
+     *
+     * @throws TimeoutReachedException
+     */
+    public function waitForHttpRequest(
+        SymfonyStyle $io,
+        string $url,
+        string $responseBody = 'Done: you can close this tab.',
+        int $timeout = 300,
+        bool $quiet = false,
+        ?string $message = null,
+    ): array {
+        $parts = parse_url($url);
+
+        if (false === $parts || 'http' !== ($parts['scheme'] ?? null) || !\in_array($parts['host'] ?? null, ['127.0.0.1', '[::1]'], true) || !($parts['port'] ?? 0)) {
+            throw new \InvalidArgumentException(\sprintf('The URL "%s" cannot be listened on: it must be an http:// URL on 127.0.0.1 or [::1], with a port, like "http://127.0.0.1:8888/callback".', $url));
+        }
+
+        $server = $this->phpServerRunner->start(
+            __DIR__ . '/wait-for-http-request',
+            $this->contextRegistry->getCurrentContext()->withEnvironment([
+                'CASTOR_HTTP_REQUEST_PATH' => $parts['path'] ?? '/',
+                'CASTOR_HTTP_REQUEST_RESPONSE_BODY' => $responseBody,
+            ]),
+            "{$parts['host']}:{$parts['port']}",
+            'router.php',
+        );
+        $output = '';
+
+        try {
+            $this->waitFor(
+                io: $io,
+                // The router prints the parameters of each request on a line
+                callback: static function () use ($server, &$output): bool {
+                    $output .= $server->getIncrementalOutput();
+
+                    return str_contains($output, "\n");
+                },
+                timeout: $timeout,
+                quiet: $quiet,
+                message: $message ?? "Waiting for a request on \"{$url}\"...",
+            );
+        } finally {
+            $server->stop();
+        }
+
+        return json_decode(explode("\n", $output, 2)[0], true, flags: \JSON_THROW_ON_ERROR);
     }
 
     /**

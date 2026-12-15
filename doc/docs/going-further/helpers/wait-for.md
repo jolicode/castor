@@ -134,6 +134,35 @@ wait_for_http_status(
 );
 ```
 
+### The `wait_for_http_request()` function
+
+The `wait_for_http_request()` function waits for a request instead of sending
+one: it listens on a URL of this machine until a `GET` request, or the `POST` of
+a form, reaches its path. It answers it with a page, and returns the query
+parameters of the `GET` request, or the fields of the form. The other requests,
+like the one of the browser for the favicon, get a 404.
+
+It is made for the OAuth login of a CLI: once the user accepts, the provider
+sends the browser back to a loopback redirect URI, with a `code` or an `error`
+in the query string. It also gets the values of a form served by
+[`serve_php()`](serve-php.md#getting-the-values-of-a-form).
+
+```php
+{{ php("examples/advanced/wait_for/http_request.php") }}
+```
+
+- The URL must be an `http://` URL on `127.0.0.1` or `[::1]`, with a port: the
+  redirect URI declared to the provider. `localhost` is refused, as the browser
+  may connect to `[::1]` while Castor listens on `127.0.0.1`.
+- The response body is sent as HTML.
+- `$timeout` is 300 seconds by default, since someone has to act in the browser.
+  There is no `$intervalMs` parameter.
+- Castor listens with the built-in web server of PHP, like
+  [`serve_php()`](serve-php.md#in-a-phar-or-a-static-binary): a static binary
+  needs PHP, or a PHP CLI embedded with `--php-cli`.
+- A `ProblemException` is thrown when the web server cannot start, for example
+  when another program uses the port.
+
 ### The `wait_for_docker_container()` function
 
 The `wait_for_docker_container()` function waits for a Docker container to be

@@ -842,6 +842,37 @@ function wait_for_http_response(
 }
 
 /**
+ * Listens on the URL, and waits for a GET request, or the POST of a form, on
+ * its path, for $timeout seconds at most: like the browser that an OAuth
+ * provider sends back to a loopback redirect URI, or the last page of a form.
+ * Answers it with the response body, as HTML, and the other requests with an
+ * error.
+ *
+ * @param string $url An http:// URL on 127.0.0.1 or [::1], with a port, like "http://127.0.0.1:8888/callback"
+ *
+ * @return array<int|string, array<mixed>|string> The query parameters of the GET request, or the fields of the form
+ *
+ * @throws TimeoutReachedException
+ * @throws ProblemException        When the web server of PHP cannot start, like when another program uses the port
+ */
+function wait_for_http_request(
+    string $url,
+    string $responseBody = 'Done: you can close this tab.',
+    int $timeout = 300,
+    bool $quiet = false,
+    ?string $message = null,
+): array {
+    return Container::get()->waiter->waitForHttpRequest(
+        io: io(),
+        url: $url,
+        responseBody: $responseBody,
+        timeout: $timeout,
+        quiet: $quiet,
+        message: $message,
+    );
+}
+
+/**
  * Waits until the container checker, which receives the ID of the container,
  * returns true, for $timeout seconds at most.
  *

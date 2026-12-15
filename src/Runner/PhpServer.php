@@ -59,6 +59,14 @@ final readonly class PhpServer
         }
     }
 
+    /**
+     * @internal
+     */
+    public function getIncrementalOutput(): string
+    {
+        return $this->process->getIncrementalOutput();
+    }
+
     public function stop(): void
     {
         // SIGTERM stops the workers too, SIGKILL comes after 5 seconds

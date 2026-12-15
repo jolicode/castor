@@ -27,8 +27,11 @@ final readonly class PhpServerRunner
 
     /**
      * Returns once the server accepts requests.
+     *
+     * @param string      $address The address to listen on: port 0 lets the system pick a free port
+     * @param string|null $router  A script of the document root that handles every request
      */
-    public function start(string $documentRoot, ?Context $context = null): PhpServer
+    public function start(string $documentRoot, ?Context $context = null, string $address = '127.0.0.1:0', ?string $router = null): PhpServer
     {
         $context ??= $this->contextRegistry->getCurrentContext();
 
@@ -43,8 +46,9 @@ final readonly class PhpServerRunner
             // Not run(), which waits for the end of the process. With -q, the
             // server does not log each request: nothing reads its output while
             // the task does something else
+            $documentRoot = $this->getDocumentRoot($documentRoot, $extractionDirectory);
             $process = new Process(
-                [$this->getPhpCli($extractionDirectory), '-q', '-S', '127.0.0.1:0', '-t', $this->getDocumentRoot($documentRoot, $extractionDirectory)],
+                [$this->getPhpCli($extractionDirectory), '-q', '-S', $address, '-t', $documentRoot, ...(null === $router ? [] : ["{$documentRoot}/{$router}"])],
                 $context->workingDirectory,
                 [...$context->environment, 'PHP_CLI_SERVER_WORKERS' => '4'],
                 timeout: null,

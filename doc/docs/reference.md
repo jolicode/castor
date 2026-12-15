@@ -62,6 +62,7 @@ Castor provides the following built-in functions:
 - [`variable`](getting-started/context.md#the-variable-function)
 - [`wait_for`](going-further/helpers/wait-for.md#the-wait_for-function)
 - [`wait_for_docker_container`](going-further/helpers/wait-for.md#the-wait_for_docker_container-function)
+- [`wait_for_http_request`](going-further/helpers/wait-for.md#the-wait_for_http_request-function)
 - [`wait_for_http_response`](going-further/helpers/wait-for.md#the-wait_for_http_response-function)
 - [`wait_for_http_status`](going-further/helpers/wait-for.md#the-wait_for_http_status-function)
 - [`wait_for_port`](going-further/helpers/wait-for.md#the-wait_for_port-function)

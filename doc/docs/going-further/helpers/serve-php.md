@@ -41,6 +41,25 @@ server: the pages read its environment variables with `getenv()`.
 > `127.0.0.1`, but protect the pages that trigger actions: any process of the
 > machine, or any web page opened in a browser, can reach it.
 
+## Getting the values of a form
+
+A task can serve a whole web application, like a wizard of several pages, and
+get the values of its form: the last page sends them to a URL that
+[`wait_for_http_request()`](wait-for.md#the-wait_for_http_request-function)
+listens on. Put a random part in its path, so that another web page cannot send
+values to it:
+
+```php
+{{ php("examples/advanced/serve_php/wizard.php") }}
+```
+
+Its pages read the URL in their environment, and the last one sends the values
+with a form:
+
+```php
+{{ php("examples/advanced/serve_php/wizard/index.php", strip_header=False) }}
+```
+
 ## In a phar or a static binary
 
 A web server cannot serve a directory from inside a phar: Castor copies it to a
