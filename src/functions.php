@@ -568,10 +568,11 @@ function mount(string $path, ?string $namespacePrefix = null, ?string $file = nu
  * @param string                            $package    The name of the package, like "vendor/package"
  * @param ?string                           $prefix     Prepended to the namespace of its tasks, like "app" for "app:build"
  * @param ?callable(Attribute\AsTask): bool $taskFilter Whether to keep each task, see TaskFilter::only() and TaskFilter::except()
+ * @param ?string                           $mount      The working directory of its tasks and its listeners, relative to the project. Defaults to the one of the context
  */
-function register_plugin(string $package, ?string $prefix = null, ?callable $taskFilter = null): void
+function register_plugin(string $package, ?string $prefix = null, ?callable $taskFilter = null, ?string $mount = null): void
 {
-    Container::get()->pluginRegistrar->register($package, $prefix, $taskFilter);
+    Container::get()->pluginRegistrar->register($package, $prefix, $taskFilter, $mount);
 }
 
 /**

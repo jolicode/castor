@@ -5,6 +5,7 @@ namespace Castor\Import;
 use Castor\Import\Exception\ImportError;
 use Castor\Import\Remote\Composer;
 use Castor\Kernel;
+use Symfony\Component\Filesystem\Path;
 
 /**
  * Exposes the tasks and the listeners of a plugin, a Composer package required
@@ -20,13 +21,14 @@ class PluginRegistrar
     public function __construct(
         private readonly Composer $composer,
         private readonly Kernel $kernel,
+        private readonly string $rootDir,
     ) {
     }
 
     /**
      * @param ?callable(\Castor\Attribute\AsTask): bool $taskFilter
      */
-    public function register(string $package, ?string $prefix = null, ?callable $taskFilter = null): void
+    public function register(string $package, ?string $prefix = null, ?callable $taskFilter = null, ?string $mount = null): void
     {
         if (str_contains($package, '://')) {
             throw new \InvalidArgumentException(\sprintf('The plugin "%s" must be the name of a package, like "vendor/package", without "%s".', $package, strstr($package, '://', true) . '://'));
@@ -41,11 +43,21 @@ class PluginRegistrar
                 throw new ImportError(\sprintf('The plugin "%s" is already registered %s, it cannot be registered %s too.', $package, self::describePrefix($this->plugins[$package]), self::describePrefix($prefix)));
             }
 
-            if (null !== $taskFilter) {
-                throw new ImportError(\sprintf('The plugin "%s" is already registered, it cannot be registered again with a task filter.', $package));
+            if (null !== $taskFilter || null !== $mount) {
+                throw new ImportError(\sprintf('The plugin "%s" is already registered, it cannot be registered again with a task filter or a mount.', $package));
             }
 
             return;
+        }
+
+        $workingDirectory = null;
+
+        if (null !== $mount) {
+            $workingDirectory = Path::makeAbsolute($mount, $this->rootDir);
+
+            if (!is_dir($workingDirectory)) {
+                throw new ImportError(\sprintf('The directory "%s" the plugin "%s" is mounted in does not exist.', $workingDirectory, $package));
+            }
         }
 
         $this->plugins[$package] = $prefix;
@@ -62,6 +74,7 @@ class PluginRegistrar
             allowEmptyEntrypoint: true,
             namespacePrefix: $prefix,
             allowRemotePackage: false,
+            workingDirectory: $workingDirectory,
             package: $package,
             plugin: true,
             taskFilter: null === $taskFilter ? null : $taskFilter(...),

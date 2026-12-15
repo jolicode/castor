@@ -474,6 +474,13 @@ final class Kernel extends AbstractKernel
             }
         }
 
+        // The listeners of a plugin get the working directory of its tasks
+        if ($mount->plugin && $mount->workingDirectory && !$this->repacked) {
+            foreach ($descriptorsCollection->listenerDescriptors as $listenerDescriptor) {
+                $listenerDescriptor->workingDirectory = $mount->workingDirectory;
+            }
+        }
+
         // Apply mounts
         foreach ($descriptorsCollection->taskDescriptors as $taskDescriptor) {
             // A repacked application runs from a phar, whose directories cannot be a working directory

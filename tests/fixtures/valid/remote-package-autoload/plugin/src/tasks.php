@@ -8,6 +8,7 @@ use Castor\Attribute\AsTask;
 use Castor\Context;
 use Castor\Event\BeforeExecuteTaskEvent;
 
+use function Castor\context;
 use function Castor\io;
 
 #[AsTask(namespace: 'plugin', description: 'A task autoloaded by the plugin')]
@@ -25,7 +26,7 @@ function lint(): void
 #[AsListener(BeforeExecuteTaskEvent::class)]
 function announce(BeforeExecuteTaskEvent $event): void
 {
-    io()->writeln('[plugin listener] before ' . $event->task->getName());
+    io()->writeln('[plugin listener] before ' . $event->task->getName() . ' in ' . context()->workingDirectory);
 }
 
 #[AsContext(name: 'plugin-context')]
