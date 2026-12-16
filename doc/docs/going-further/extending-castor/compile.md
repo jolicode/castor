@@ -54,6 +54,7 @@ The `compile` command performs several steps:
    phar into a binary. The downloaded archive is checked against its SHA-256
    checksum: Castor knows the checksums of the default `--spc-version`, any
    other version needs its checksum passed with the `--spc-sha256` option.
+   Only the 3.x versions of static-php-cli are supported.
 2. If required, it automatically installs dependencies and compiles PHP with the
    specified extensions.
 3. Combines the compiled PHP and your phar file into a single executable.
@@ -81,7 +82,7 @@ function](../helpers/serve-php.md) on a machine without PHP, use the `--php-cli`
 option, and add the `pcntl` extension to the default ones:
 
 ```bash
-castor compile my-custom-castor-app.phar --php-cli --php-extensions=mbstring,phar,posix,tokenizer,curl,filter,openssl,pcntl
+castor compile my-custom-castor-app.phar --php-cli --php-extensions=mbstring,phar,zlib,posix,tokenizer,curl,filter,openssl,pcntl
 ```
 
 It also builds a PHP CLI, with the same PHP version and extensions, and embeds

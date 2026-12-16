@@ -24,7 +24,12 @@ abstract class TaskTestCase extends TestCase
         if (!self::$castorCacheDir) {
             throw new \RuntimeException('CASTOR_CACHE_DIR is not set or empty.');
         }
-        self::$binary = 'application/x-executable' === mime_content_type(self::$castorBin);
+        // A native executable (ELF, Mach-O or PE), not a PHP script nor a phar.
+        // Not from its MIME type: a static PIE is "application/x-pie-executable"
+        $magic = (string) file_get_contents(self::$castorBin, length: 4);
+        self::$binary = "\x7FELF" === $magic
+            || \in_array(bin2hex($magic), ['cffaedfe', 'cefaedfe', 'cafebabe'], true)
+            || str_starts_with($magic, 'MZ');
     }
 
     /**

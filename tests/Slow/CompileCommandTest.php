@@ -83,7 +83,7 @@ class CompileCommandTest extends TaskTestCase
                 'compile', $phar,
                 '--os', 'linux',
                 '--binary-path', $binary,
-                '--php-extensions', 'filter,mbstring,pcntl,phar,posix,tokenizer',
+                '--php-extensions', 'filter,mbstring,pcntl,phar,posix,tokenizer,zlib',
                 '--php-ini-file', 'php.ini',
                 '-vvv',
                 ...$extraOptions,
