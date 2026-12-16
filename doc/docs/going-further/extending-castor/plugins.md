@@ -47,7 +47,7 @@ package, and uses `__DIR__` to reach its own files.
 
 With the `--no-remote` option, or the `CASTOR_NO_REMOTE` environment variable,
 the remote packages are neither installed nor loaded, and `register_plugin()`
-does nothing (see [preventing remote imports](remote-imports.md#preventing-remote-imports)).
+loads nothing and logs a warning on each run (see [preventing remote imports](remote-imports.md#preventing-remote-imports)).
 
 ## Writing a plugin
 

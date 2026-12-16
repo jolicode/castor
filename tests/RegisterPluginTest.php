@@ -62,6 +62,28 @@ class RegisterPluginTest extends TaskTestCase
         $this->assertSame(1, substr_count($process->getOutput(), '[plugin listener]'));
     }
 
+    public function testAMountedDirectoryCanRegisterAPluginTheProjectRequires(): void
+    {
+        $this->writeCastorFile("mount(__DIR__ . '/sub');");
+        mkdir($this->directory . '/registered/sub');
+        file_put_contents($this->directory . '/registered/sub/castor.php', <<<'PHP'
+            <?php
+
+            use function Castor\register_plugin;
+
+            register_plugin('castor-test/plugin');
+            PHP);
+
+        $process = $this->runTask(['list', '--raw'], $this->directory . '/registered', needRemote: true);
+
+        $this->assertSame(0, $process->getExitCode(), $process->getErrorOutput());
+        $this->assertStringContainsString('plugin:hello', $process->getOutput());
+
+        $process = $this->runTask(['list'], $this->directory . '/registered', needRemote: true);
+
+        $this->assertStringNotContainsString('plugin-context', $process->getOutput());
+    }
+
     #[DataProvider('provideErrors')]
     public function testErrors(string $code, string $error): void
     {
@@ -125,6 +147,7 @@ class RegisterPluginTest extends TaskTestCase
 
             \\defined('CASTOR_USE_CHDIR') || \\define('CASTOR_USE_CHDIR', true);
 
+            use function Castor\\mount;
             use function Castor\\register_plugin;
 
             {$code}

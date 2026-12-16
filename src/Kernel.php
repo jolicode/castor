@@ -75,6 +75,15 @@ final class Kernel extends AbstractKernel
      */
     private array $pendingPackageDefinitions = [];
 
+    /**
+     * The functions and the classes autoloaded by a package that nothing
+     * registered yet, by package: a mount loaded later may register it, and
+     * the ones left at the end are exposed like before, or ignored by Castor 2.0.
+     *
+     * @var array<string, list<\ReflectionFunction|\ReflectionClass<object>>>
+     */
+    private array $unclaimedPackageDefinitions = [];
+
     /** @var array<string, true> The packages loaded by register_plugin(), or by import() or mount(), by name */
     private array $importedPackages = [];
 
@@ -400,6 +409,8 @@ final class Kernel extends AbstractKernel
                 $this->load($mount, $output);
             }
 
+            $this->loadUnclaimedPackages($output);
+
             $this->deprecateNotImportedPackages($c->commandLine, $c->composer, $c->installedPackages);
 
             $c->eventDispatcher->dispatch(new AfterBootEvent($c->application));
@@ -423,8 +434,9 @@ final class Kernel extends AbstractKernel
 
         if ($mount->path === $this->rootDir) {
             $c->composer->requireAutoload();
-        } else {
-            // A mounted directory has its own castor.composer.json, installed in its own vendor directory
+        } elseif (null === $mount->package) {
+            // A mounted directory has its own castor.composer.json, installed in its own vendor directory.
+            // A package has none: its dependencies are in the vendor directory of the project.
             $c->composer->requireAutoload($mount->path);
         }
 
@@ -449,9 +461,45 @@ final class Kernel extends AbstractKernel
 
         if (null !== $mount->package) {
             $this->importedPackages[$mount->package] = true;
-            $definitions = [...($this->pendingPackageDefinitions[$mount->package] ?? []), ...$definitions];
-            unset($this->pendingPackageDefinitions[$mount->package]);
+            $definitions = [
+                ...($this->pendingPackageDefinitions[$mount->package] ?? []),
+                ...($this->unclaimedPackageDefinitions[$mount->package] ?? []),
+                ...$definitions,
+            ];
+            unset($this->pendingPackageDefinitions[$mount->package], $this->unclaimedPackageDefinitions[$mount->package]);
         }
+
+        $this->loadDefinitions($mount, $definitions, $output);
+    }
+
+    /**
+     * Once every mount is loaded, the packages that nothing registered are
+     * exposed as before (deprecated), or ignored by Castor 2.0.
+     */
+    private function loadUnclaimedPackages(OutputInterface $output): void
+    {
+        $definitions = [];
+
+        foreach ($this->unclaimedPackageDefinitions as $package => $packageDefinitions) {
+            foreach ($packageDefinitions as $definition) {
+                $this->notImportedPackageDefinitions[$definition] = $package;
+                $definitions[] = $definition;
+            }
+        }
+
+        $this->unclaimedPackageDefinitions = [];
+
+        if ([] !== $definitions) {
+            $this->loadDefinitions(new Mount($this->rootDir, allowRemotePackage: false, allowEmptyEntrypoint: true), $definitions, $output);
+        }
+    }
+
+    /**
+     * @param list<\ReflectionFunction|\ReflectionClass<object>> $definitions
+     */
+    private function loadDefinitions(Mount $mount, array $definitions, OutputInterface $output): void
+    {
+        $c = Container::get();
 
         $descriptorsCollection = $c->functionResolver->resolveFunctions($definitions);
 
@@ -559,9 +607,9 @@ final class Kernel extends AbstractKernel
                 continue;
             } else {
                 // Castor 2.0 will only load them when the package is imported,
-                // or exposed without being imported
-                $mountDefinitions[] = $definition;
-                $this->notImportedPackageDefinitions[$definition] = $package;
+                // or exposed without being imported: a mount loaded later may
+                // still register the package, so wait for all of them
+                $this->unclaimedPackageDefinitions[$package][] = $definition;
             }
         }
 
