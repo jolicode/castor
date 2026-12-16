@@ -218,7 +218,7 @@ class Composer
         }
 
         if (!$packageDirectory = $this->findPackageDirectory($package)) {
-            throw new ImportError(\sprintf('The package "%s" is not installed, require it with "%s composer require %s".', $package, self::getBinaryName(), $package));
+            throw new ImportError(\sprintf('The package "%s" is not installed, require it with "castor composer require %s".', $package, $package));
         }
 
         return $packageDirectory;
@@ -330,17 +330,6 @@ class Composer
             'args' => implode(' ', $args),
             'output' => $bufferedOutput,
         ]);
-    }
-
-    /**
-     * The name of the binary running Castor, like "castor" or
-     * "castor.linux-amd64", to tell which command to run.
-     */
-    private static function getBinaryName(): string
-    {
-        $binary = $_SERVER['argv'][0] ?? null;
-
-        return \is_string($binary) && '' !== $binary ? basename($binary) : 'castor';
     }
 
     private function writeInstalled(string $path, string $composerLockFile): void
