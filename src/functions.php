@@ -560,6 +560,19 @@ function mount(string $path, ?string $namespacePrefix = null, ?string $file = nu
 }
 
 /**
+ * Exposes the tasks and the listeners of a plugin, a Composer package required
+ * in castor.composer.json: the ones of the files it autoloads. Its castor.php
+ * file and its contexts are the ones of its own repository: they are not
+ * loaded.
+ *
+ * @param string $package The name of the package, like "vendor/package"
+ */
+function register_plugin(string $package): void
+{
+    Container::get()->pluginRegistrar->register($package);
+}
+
+/**
  * Loads the .env file, and the .env.local, .env.<APP_ENV>... files next to
  * it, like Symfony does, and returns $_ENV. The commands run afterwards get
  * these variables.

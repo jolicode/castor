@@ -14,6 +14,7 @@ use Castor\Console\Command\RepackCommand;
 use Castor\Console\Command\SelfUpdateCommand;
 use Castor\Console\Input\CommandLine;
 use Castor\Console\Output\VerbosityLevel;
+use Castor\Descriptor\DescriptorsCollection;
 use Castor\Event\AfterBootEvent;
 use Castor\Event\BeforeBootEvent;
 use Castor\Event\FunctionsResolvedEvent;
@@ -74,12 +75,21 @@ final class Kernel extends AbstractKernel
      */
     private array $pendingPackageDefinitions = [];
 
-    /** @var array<string, true> The packages loaded by import() or mount(), by name */
+    /**
+     * The functions and the classes autoloaded by a package that nothing
+     * registered yet, by package: a mount loaded later may register it, and
+     * the ones left at the end are exposed like before, or ignored by Castor 2.0.
+     *
+     * @var array<string, list<\ReflectionFunction|\ReflectionClass<object>>>
+     */
+    private array $unclaimedPackageDefinitions = [];
+
+    /** @var array<string, true> The packages loaded by register_plugin(), or by import() or mount(), by name */
     private array $importedPackages = [];
 
     /**
-     * The functions and the classes loaded although no import() nor mount()
-     * asked for their package, with the name of the package.
+     * The functions and the classes loaded although no register_plugin() nor
+     * import() nor mount() asked for their package, with the name of the package.
      *
      * @var \WeakMap<\ReflectionFunction|\ReflectionClass<object>, string>
      */
@@ -87,11 +97,14 @@ final class Kernel extends AbstractKernel
 
     /**
      * The packages whose tasks, contexts or listeners are loaded although no
-     * import() nor mount() asked for them, by name.
+     * register_plugin() nor import() nor mount() asked for them, by name.
      *
      * @var array<string, true>
      */
     private array $notImportedPackages = [];
+
+    /** @var array<string, true> The plugins registered while the remote packages are disabled, by name */
+    private array $skippedPackages = [];
 
     private bool $chdirDeprecationTriggered = false;
 
@@ -194,6 +207,15 @@ final class Kernel extends AbstractKernel
     public function addMount(Mount $mount): void
     {
         $this->mounts[] = $mount;
+    }
+
+    /**
+     * A plugin registered while the remote packages are disabled: the tasks
+     * and listeners of the files it autoloads are not exposed.
+     */
+    public function addSkippedPackage(string $package): void
+    {
+        $this->skippedPackages[$package] = true;
     }
 
     public function configureContainer(ContainerConfigurator $c): void
@@ -387,6 +409,8 @@ final class Kernel extends AbstractKernel
                 $this->load($mount, $output);
             }
 
+            $this->loadUnclaimedPackages($output);
+
             $this->deprecateNotImportedPackages($c->commandLine, $c->composer, $c->installedPackages);
 
             $c->eventDispatcher->dispatch(new AfterBootEvent($c->application));
@@ -410,8 +434,9 @@ final class Kernel extends AbstractKernel
 
         if ($mount->path === $this->rootDir) {
             $c->composer->requireAutoload();
-        } else {
-            // A mounted directory has its own castor.composer.json, installed in its own vendor directory
+        } elseif (null === $mount->package) {
+            // A mounted directory has its own castor.composer.json, installed in its own vendor directory.
+            // A package has none: its dependencies are in the vendor directory of the project.
             $c->composer->requireAutoload($mount->path);
         }
 
@@ -420,11 +445,14 @@ final class Kernel extends AbstractKernel
         $previousFunctions = get_defined_functions()['user'];
         $previousClasses = get_declared_classes();
 
-        try {
-            $this->requireEntrypoint($mount, $c->importer);
-        } catch (CouldNotFindEntrypointException $e) {
-            if (!$mount->allowEmptyEntrypoint) {
-                throw $e;
+        // The castor.php file of a plugin is the one of its own repository
+        if (!$mount->plugin) {
+            try {
+                $this->requireEntrypoint($mount, $c->importer);
+            } catch (CouldNotFindEntrypointException $e) {
+                if (!$mount->allowEmptyEntrypoint) {
+                    throw $e;
+                }
             }
         }
 
@@ -433,11 +461,58 @@ final class Kernel extends AbstractKernel
 
         if (null !== $mount->package) {
             $this->importedPackages[$mount->package] = true;
-            $definitions = [...($this->pendingPackageDefinitions[$mount->package] ?? []), ...$definitions];
-            unset($this->pendingPackageDefinitions[$mount->package]);
+            $definitions = [
+                ...($this->pendingPackageDefinitions[$mount->package] ?? []),
+                ...($this->unclaimedPackageDefinitions[$mount->package] ?? []),
+                ...$definitions,
+            ];
+            unset($this->pendingPackageDefinitions[$mount->package], $this->unclaimedPackageDefinitions[$mount->package]);
         }
 
+        $this->loadDefinitions($mount, $definitions, $output);
+    }
+
+    /**
+     * Once every mount is loaded, the packages that nothing registered are
+     * exposed as before (deprecated), or ignored by Castor 2.0.
+     */
+    private function loadUnclaimedPackages(OutputInterface $output): void
+    {
+        $definitions = [];
+
+        foreach ($this->unclaimedPackageDefinitions as $package => $packageDefinitions) {
+            foreach ($packageDefinitions as $definition) {
+                $this->notImportedPackageDefinitions[$definition] = $package;
+                $definitions[] = $definition;
+            }
+        }
+
+        $this->unclaimedPackageDefinitions = [];
+
+        if ([] !== $definitions) {
+            $this->loadDefinitions(new Mount($this->rootDir, allowRemotePackage: false, allowEmptyEntrypoint: true), $definitions, $output);
+        }
+    }
+
+    /**
+     * @param list<\ReflectionFunction|\ReflectionClass<object>> $definitions
+     */
+    private function loadDefinitions(Mount $mount, array $definitions, OutputInterface $output): void
+    {
+        $c = Container::get();
+
         $descriptorsCollection = $c->functionResolver->resolveFunctions($definitions);
+
+        if ($mount->plugin) {
+            // The contexts of a plugin are the ones of its own repository
+            $descriptorsCollection = new DescriptorsCollection(
+                [],
+                [],
+                $descriptorsCollection->listenerDescriptors,
+                $descriptorsCollection->taskDescriptors,
+                $descriptorsCollection->symfonyTaskDescriptors,
+            );
+        }
 
         foreach ($descriptorsCollection->getDefinitions() as $definition) {
             if (isset($this->notImportedPackageDefinitions[$definition])) {
@@ -528,11 +603,13 @@ final class Kernel extends AbstractKernel
                 $mountDefinitions[] = $definition;
             } elseif (\in_array($package, $queuedPackages, true)) {
                 $this->pendingPackageDefinitions[$package][] = $definition;
+            } elseif (isset($this->skippedPackages[$package])) {
+                continue;
             } else {
                 // Castor 2.0 will only load them when the package is imported,
-                // or exposed without being imported
-                $mountDefinitions[] = $definition;
-                $this->notImportedPackageDefinitions[$definition] = $package;
+                // or exposed without being imported: a mount loaded later may
+                // still register the package, so wait for all of them
+                $this->unclaimedPackageDefinitions[$package][] = $definition;
             }
         }
 
