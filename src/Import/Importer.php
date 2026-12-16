@@ -29,8 +29,9 @@ class Importer
         if ($this->composer->isPackage($path)) {
             $package = $this->composer->getPackageName($path);
 
-            if (null === $file) {
-                $this->deprecate(\sprintf('Importing a package with "import(\'%s\')" is deprecated, use "register_plugin(\'%s\')" instead: it exposes the tasks and the listeners of the files the package autoloads, but no longer its castor.php file nor its contexts.', $path, $package));
+            // "castor.php" is the file loaded by default
+            if (null === $file || 'castor.php' === $file) {
+                $this->deprecate(\sprintf('Importing a package with "import(\'%s\')" is deprecated, use "register_plugin(\'%s\')" instead: it exposes the tasks and the listeners of the files the package autoloads, but no longer its castor.php file nor its contexts. If its tasks are in its castor.php file, ask the author of the package to autoload this file, in the "autoload.files" section of its composer.json file.', $path, $package));
             } else {
                 $this->deprecate(\sprintf('Importing a file of a package with "import(\'%s\', file: \'%s\')" is deprecated, use "register_plugin(\'%s\')" instead: ask the author of the package to autoload this file, in the "autoload.files" section of its composer.json file.', $path, $file, $package));
             }
