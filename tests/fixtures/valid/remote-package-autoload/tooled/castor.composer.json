@@ -1,0 +1,14 @@
+{
+    "repositories": [
+        {
+            "type": "path",
+            "url": "../functions"
+        },
+        {
+            "packagist.org": false
+        }
+    ],
+    "require": {
+        "castor-test/functions": "*@dev"
+    }
+}
