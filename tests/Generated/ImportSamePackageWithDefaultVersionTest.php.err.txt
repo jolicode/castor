@@ -1,3 +1,5 @@
  Downloading remote packages
  Remote packages imported
 
+hh:mm:ss WARNING   [castor] User Deprecated: Since jolicode/castor 1.10.0: Importing a package with "import('composer://pyrech/castor-example')" is deprecated, use "register_plugin('pyrech/castor-example')" instead: it exposes the tasks and the listeners of the files the package autoloads, but no longer its castor.php file nor its contexts. ["exception" => ErrorException { …}]
+hh:mm:ss WARNING   [castor] User Deprecated: Since jolicode/castor 1.10.0: Importing a package with "import('composer://pyrech/castor-example')" is deprecated, use "register_plugin('pyrech/castor-example')" instead: it exposes the tasks and the listeners of the files the package autoloads, but no longer its castor.php file nor its contexts. ["exception" => ErrorException { …}]

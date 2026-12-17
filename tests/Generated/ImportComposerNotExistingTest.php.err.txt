@@ -1,3 +1,5 @@
+hh:mm:ss WARNING   [castor] User Deprecated: Since jolicode/castor 1.10.0: Importing a package with "import('composer://foo/bar')" is deprecated, use "register_plugin('foo/bar')" instead: it exposes the tasks and the listeners of the files the package autoloads, but no longer its castor.php file nor its contexts. ["exception" => ErrorException { …}]
+
 In castor.php line XXXX:
 
   The package "foo/bar" is not installed, require it with "castor composer require foo/bar".
