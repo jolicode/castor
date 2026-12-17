@@ -15,6 +15,7 @@ use Castor\Console\Command\SelfUpdateCommand;
 use Castor\Console\Input\CommandLine;
 use Castor\Console\Output\VerbosityLevel;
 use Castor\Descriptor\DescriptorsCollection;
+use Castor\Descriptor\ListenerDescriptor;
 use Castor\Descriptor\TaskDescriptor;
 use Castor\Event\AfterBootEvent;
 use Castor\Event\BeforeBootEvent;
@@ -103,6 +104,17 @@ final class Kernel extends AbstractKernel
      * @var array<string, true>
      */
     private array $notImportedPackages = [];
+
+    /**
+     * The functions and the classes of the plugins registered, by name, for
+     * their next registrations.
+     *
+     * @var array<string, list<\ReflectionFunction|\ReflectionClass<object>>>
+     */
+    private array $pluginDefinitions = [];
+
+    /** @var array<string, string> The plugin defining each task, "" for the project, by name */
+    private array $taskNames = [];
 
     /** @var array<string, true> The plugins registered while the remote packages are disabled, by name */
     private array $skippedPackages = [];
@@ -426,6 +438,23 @@ final class Kernel extends AbstractKernel
     {
         $c = Container::get();
 
+        if ($mount->repeated && null !== $mount->package) {
+            // PHP defines a function only once: the next registrations of a
+            // plugin resolve its definitions again, for its tasks and its
+            // repeatable listeners
+            $descriptorsCollection = $c->functionResolver->resolveFunctions($this->pluginDefinitions[$mount->package] ?? []);
+
+            $this->exposeDescriptors($mount, new DescriptorsCollection(
+                [],
+                [],
+                array_values(array_filter($descriptorsCollection->listenerDescriptors, static fn (ListenerDescriptor $descriptor): bool => $descriptor->asListener->repeatable)),
+                $this->filterPluginTasks($mount, array_values(array_filter($descriptorsCollection->taskDescriptors, static fn (TaskDescriptor $descriptor): bool => !$descriptor->taskAttribute->internal))),
+                [],
+            ), $output);
+
+            return;
+        }
+
         $previousFunctions = get_defined_functions()['user'];
         $previousClasses = get_declared_classes();
 
@@ -468,6 +497,10 @@ final class Kernel extends AbstractKernel
                 ...$definitions,
             ];
             unset($this->pendingPackageDefinitions[$mount->package], $this->unclaimedPackageDefinitions[$mount->package]);
+        }
+
+        if ($mount->plugin && null !== $mount->package) {
+            $this->pluginDefinitions[$mount->package] = $definitions;
         }
 
         $this->loadDefinitions($mount, $definitions, $output);
@@ -518,6 +551,13 @@ final class Kernel extends AbstractKernel
             $descriptorsCollection->symfonyTaskDescriptors,
         );
 
+        $this->exposeDescriptors($mount, $descriptorsCollection, $output);
+    }
+
+    private function exposeDescriptors(Mount $mount, DescriptorsCollection $descriptorsCollection, OutputInterface $output): void
+    {
+        $c = Container::get();
+
         foreach ($descriptorsCollection->getDefinitions() as $definition) {
             if (isset($this->notImportedPackageDefinitions[$definition])) {
                 $this->notImportedPackages[$this->notImportedPackageDefinitions[$definition]] = true;
@@ -563,10 +603,32 @@ final class Kernel extends AbstractKernel
         );
         $c->eventDispatcher->dispatch($event);
 
+        foreach ($event->taskDescriptors as $taskDescriptor) {
+            $this->guardTaskName($mount, $taskDescriptor);
+        }
+
         $c->functionLoader->loadTasks(
             $event->taskDescriptors,
             $event->symfonyTaskDescriptors
         );
+    }
+
+    /**
+     * A task of a plugin cannot replace a task already defined, like the
+     * same task of the plugin registered twice with the same prefix.
+     */
+    private function guardTaskName(Mount $mount, TaskDescriptor $taskDescriptor): void
+    {
+        $attribute = $taskDescriptor->taskAttribute;
+        $name = $attribute->namespace ? $attribute->namespace . ':' . $attribute->name : $attribute->name;
+
+        if ($mount->plugin && isset($this->taskNames[$name])) {
+            $owner = '' === $this->taskNames[$name] ? 'by the project' : \sprintf('by the plugin "%s"', $this->taskNames[$name]);
+
+            throw new ImportError(\sprintf('The task "%s" of the plugin "%s" is already defined %s: register the plugin with another prefix, or filter its tasks.', $name, $mount->package, $owner));
+        }
+
+        $this->taskNames[$name] = $mount->plugin ? (string) $mount->package : '';
     }
 
     /**
