@@ -138,9 +138,8 @@ $taskFilterList = [
     'symfony:greet',
     'symfony:hello',
     'wait-for:http-request',
-    // Imported tasks
-    'pyrech:hello-example',
-    'pyrech:foobar',
+    // Tasks of a plugin, which need the remote packages
+    'castor-example:hello',
 ];
 $optionFilterList = array_flip(['help', 'quiet', 'verbose', 'silent', 'version', 'ansi', 'no-ansi', 'no-interaction', 'context', 'no-remote', 'update-remotes']);
 

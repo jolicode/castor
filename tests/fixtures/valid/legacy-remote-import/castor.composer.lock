@@ -1,0 +1,75 @@
+{
+    "_readme": [
+        "This file locks the dependencies of your project to a known state",
+        "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
+        "This file is @generated automatically"
+    ],
+    "content-hash": "ad48d09776c24275707da994a4410727",
+    "packages": [
+        {
+            "name": "pyrech/castor-example",
+            "version": "v1.2.0",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/pyrech/castor-example.git",
+                "reference": "5ad3b4540e6023844f402fc6f2e0cda60082fa6d"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/pyrech/castor-example/zipball/5ad3b4540e6023844f402fc6f2e0cda60082fa6d",
+                "reference": "5ad3b4540e6023844f402fc6f2e0cda60082fa6d",
+                "shasum": ""
+            },
+            "type": "library",
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "MIT"
+            ],
+            "support": {
+                "issues": "https://github.com/pyrech/castor-example/issues",
+                "source": "https://github.com/pyrech/castor-example/tree/v1.2.0"
+            },
+            "time": "2024-05-06T22:02:35+00:00",
+            "published-time": "2024-05-07T07:10:39+00:00"
+        },
+        {
+            "name": "pyrech/castor-example-package-not-published",
+            "version": "v1.0.0",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/pyrech/castor-example-package-not-published.git",
+                "reference": "e87fa3f71b9784800caadca8ca3e001bb646f201"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/pyrech/castor-example-package-not-published/zipball/e87fa3f71b9784800caadca8ca3e001bb646f201",
+                "reference": "e87fa3f71b9784800caadca8ca3e001bb646f201",
+                "shasum": ""
+            },
+            "type": "project",
+            "license": [
+                "MIT"
+            ],
+            "time": "2024-02-26T13:09:56+00:00"
+        },
+        {
+            "name": "pyrech/foobar",
+            "version": "v1",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/pyrech/castor-example-misc.git",
+                "reference": "main"
+            },
+            "type": "library"
+        }
+    ],
+    "packages-dev": [],
+    "aliases": [],
+    "minimum-stability": "stable",
+    "stability-flags": {},
+    "prefer-stable": false,
+    "prefer-lowest": false,
+    "platform": {},
+    "platform-dev": {},
+    "plugin-api-version": "2.11.0"
+}
