@@ -102,7 +102,8 @@ Here is the built-in events triggered by Castor:
 
 * `Castor\Event\ContextCreatedEvent`: This event is triggered after a context
   has been created. It allows to update the `Context` that will be used by the
-  application.
+  application. The listeners of the mounted applications and of the plugins
+  receive it too.
 
 ## Functions resolved and mounts
 

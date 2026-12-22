@@ -7,6 +7,7 @@ use Castor\Attribute\AsListener;
 use Castor\Attribute\AsTask;
 use Castor\Context;
 use Castor\Event\BeforeExecuteTaskEvent;
+use Castor\Event\ContextCreatedEvent;
 
 use function Castor\io;
 
@@ -21,6 +22,12 @@ function hello(): void
 function announce(BeforeExecuteTaskEvent $event): void
 {
     io()->writeln('[plugin listener] before ' . $event->task->getName());
+}
+
+#[AsListener(ContextCreatedEvent::class)]
+function complete_context(ContextCreatedEvent $event): void
+{
+    $event->context = $event->context->withData(['completed_by' => 'plugin']);
 }
 
 #[AsContext(name: 'plugin-context')]

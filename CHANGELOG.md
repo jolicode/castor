@@ -31,6 +31,7 @@
 * Write the messages of Castor (logs, deprecations, errors, update reminder, remote packages progress, `check()` and `wait_for*()` statuses, its questions) to the error output, so they no longer end up in the output of a task piped to another command or redirected to a file
 * Support OpenCode v2 in `llm_ask()` and `llm_run()`, which now require OpenCode 2 or later: OpenCode v1 is no longer supported. Castor runs OpenCode with `--standalone`, so that it knows the read-only agent of Castor instead of failing with `Agent not found: "castor-read-only"`, and reads the environment of the context instead of the one of its background service. The agents of OpenCode are proposed again when choosing the CLI
 * Give the prefix and the working directory of `mount('composer://vendor/package', 'prefix')` to the tasks of the files the package autoloads, which were added to the root application
+* Create the context once the mounted directories and the plugins are loaded, so their `ContextCreatedEvent` listeners can update it, and `--context` accepts the contexts of a mounted directory when the project has its own. A `castor.php` loaded with `mount()` can no longer use the context outside of a function, like the one of the project
 * Stop Castor as if it had received the `CTRL+C` when a process is interrupted by one, like a shell: a `catch` in the task can no longer carry on after it, the warning is no longer shown, and the `onSignals` handlers of the task are called
 
 ## 1.9.1 (2026-10-29)

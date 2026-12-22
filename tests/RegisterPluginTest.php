@@ -94,6 +94,70 @@ class RegisterPluginTest extends TaskTestCase
         $this->assertStringNotContainsString('plugin-context', $process->getOutput());
     }
 
+    #[DataProvider('providePluginLoadings')]
+    public function testAPluginCompletesTheContextOfTheProject(string $code, string $mountedCode): void
+    {
+        $this->writeCastorFile($code . <<<'PHP'
+
+
+            #[\Castor\Attribute\AsContext(default: true)]
+            function project_context(): \Castor\Context
+            {
+                return new \Castor\Context(['name' => 'project']);
+            }
+
+            #[\Castor\Attribute\AsTask()]
+            function show_context(): void
+            {
+                \Castor\io()->writeln(\sprintf('Context "%s" completed by "%s"', \Castor\variable('name'), \Castor\variable('completed_by', 'nobody')));
+            }
+
+            #[\Castor\Attribute\AsTask(enabled: "var('completed_by') == 'plugin'")]
+            function enabled_by_the_plugin(): void
+            {
+            }
+            PHP);
+        mkdir($this->directory . '/registered/sub');
+        file_put_contents($this->directory . '/registered/sub/castor.php', "<?php\n\n{$mountedCode}\n");
+
+        $process = $this->runTask(['show-context'], $this->directory . '/registered', needRemote: true);
+
+        $this->assertSame(0, $process->getExitCode(), $process->getErrorOutput());
+        $this->assertStringContainsString('Context "project" completed by "plugin"', $process->getOutput());
+
+        $process = $this->runTask(['enabled-by-the-plugin'], $this->directory . '/registered', needRemote: true);
+
+        $this->assertSame(0, $process->getExitCode(), $process->getErrorOutput());
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function providePluginLoadings(): iterable
+    {
+        yield 'registered by the project' => ["register_plugin('castor-test/plugin');", ''];
+        yield 'registered by a mounted directory' => ["mount(__DIR__ . '/sub');", "Castor\\register_plugin('castor-test/plugin');"];
+        // Deprecated
+        yield 'not registered' => ['', ''];
+    }
+
+    public function testATaskOfTheProjectWinsOverTheOneOfAPackageThatIsNotRegistered(): void
+    {
+        $this->writeCastorFile(<<<'PHP'
+            #[\Castor\Attribute\AsTask(name: 'hello', namespace: 'plugin')]
+            function project_hello(): void
+            {
+                \Castor\io()->writeln('Hello from the project');
+            }
+            PHP);
+
+        $process = $this->runTask(['plugin:hello'], $this->directory . '/registered', needRemote: true);
+
+        $this->assertSame(0, $process->getExitCode(), $process->getErrorOutput());
+        $this->assertStringContainsString('Hello from the project', $process->getOutput());
+        $this->assertStringNotContainsString('Hello from the plugin', $process->getOutput());
+    }
+
     #[DataProvider('provideErrors')]
     public function testErrors(string $code, string $error): void
     {

@@ -105,8 +105,6 @@ final class Kernel extends AbstractKernel
     /** @var array<string, true> The plugins registered while the remote packages are disabled, by name */
     private array $skippedPackages = [];
 
-    private bool $chdirDeprecationTriggered = false;
-
     public function __construct(
         string $environment,
         bool $debug,
@@ -404,11 +402,30 @@ final class Kernel extends AbstractKernel
 
             $this->addMount(new Mount($this->rootDir, allowRemotePackage: $allowRemotePackage, allowEmptyEntrypoint: !$this->hasCastorFile, file: $this->castorFilePath));
 
+            $mounts = [];
+            $definitions = [];
+
             while ($mount = array_shift($this->mounts)) {
-                $this->load($mount, $output);
+                $mounts[] = $mount;
+                $definitions[] = $this->load($mount);
             }
 
-            $this->loadUnclaimedPackages($output);
+            // The root application is the first mount
+            $definitions[0] = [...$this->takeUnclaimedPackageDefinitions(), ...$definitions[0]];
+
+            // The listeners and the contexts of all the mounts must be known
+            // before the context is created: any of them may listen to it
+            $descriptorsCollections = array_map($this->loadListenersAndContexts(...), $mounts, $definitions);
+
+            // Must be done before loading the tasks, because tasks can be
+            // disabled depending on the context, and before executing the
+            // listeners, to get the context there.
+            $this->guardCastorUseChdir($c->commandLine);
+            $this->configureContext($c->commandLine, $output, $c->contextRegistry);
+
+            foreach ($mounts as $i => $mount) {
+                $this->loadTasks($mount, $descriptorsCollections[$i]);
+            }
 
             $this->deprecateNotImportedPackages($c->commandLine, $c->composer);
 
@@ -420,7 +437,10 @@ final class Kernel extends AbstractKernel
         }
     }
 
-    private function load(Mount $mount, OutputInterface $output): void
+    /**
+     * @return list<\ReflectionFunction|\ReflectionClass<object>> The functions and the classes the mount exposes
+     */
+    private function load(Mount $mount): array
     {
         $c = Container::get();
 
@@ -468,14 +488,17 @@ final class Kernel extends AbstractKernel
             unset($this->pendingPackageDefinitions[$mount->package], $this->unclaimedPackageDefinitions[$mount->package]);
         }
 
-        $this->loadDefinitions($mount, $definitions, $output);
+        return $definitions;
     }
 
     /**
      * Once every mount is loaded, the packages that nothing registered are
-     * exposed as before (deprecated), or ignored by Castor 2.0.
+     * exposed as before (deprecated) by the root application, or ignored by
+     * Castor 2.0.
+     *
+     * @return list<\ReflectionFunction|\ReflectionClass<object>>
      */
-    private function loadUnclaimedPackages(OutputInterface $output): void
+    private function takeUnclaimedPackageDefinitions(): array
     {
         $definitions = [];
 
@@ -488,15 +511,13 @@ final class Kernel extends AbstractKernel
 
         $this->unclaimedPackageDefinitions = [];
 
-        if ([] !== $definitions) {
-            $this->loadDefinitions(new Mount($this->rootDir, allowRemotePackage: false, allowEmptyEntrypoint: true), $definitions, $output);
-        }
+        return $definitions;
     }
 
     /**
      * @param list<\ReflectionFunction|\ReflectionClass<object>> $definitions
      */
-    private function loadDefinitions(Mount $mount, array $definitions, OutputInterface $output): void
+    private function loadListenersAndContexts(Mount $mount, array $definitions): DescriptorsCollection
     {
         $c = Container::get();
 
@@ -536,12 +557,17 @@ final class Kernel extends AbstractKernel
 
         $c->functionLoader->loadListeners($descriptorsCollection->listenerDescriptors);
 
-        // Must load contexts before tasks, because tasks can be disabled
-        // depending on the context. And it must be before executing
-        // listeners too, to get the context there.
         $c->functionLoader->loadContexts($descriptorsCollection->contextDescriptors, $descriptorsCollection->contextGeneratorDescriptors);
-        $this->guardCastorUseChdir($c->commandLine);
-        $this->configureContext($c->commandLine, $output, $c->contextRegistry);
+        // After each mount, so the only context of the project stays the
+        // default one when a mounted directory has contexts too
+        $c->contextRegistry->setDefaultIfEmpty();
+
+        return $descriptorsCollection;
+    }
+
+    private function loadTasks(Mount $mount, DescriptorsCollection $descriptorsCollection): void
+    {
+        $c = Container::get();
 
         $event = new FunctionsResolvedEvent(
             $descriptorsCollection->taskDescriptors,
@@ -679,12 +705,7 @@ final class Kernel extends AbstractKernel
         // repacked application, whose castor.php is baked in and not the user's to edit, and
         // never when the output is meant to be parsed: the deprecation goes through the logger,
         // so it would land in the middle of "list --format=json" or of the completion script.
-        // This method runs once per mount, so it is told only once.
         if (\defined('CASTOR_USE_CHDIR')) {
-            return;
-        }
-
-        if ($this->chdirDeprecationTriggered) {
             return;
         }
 
@@ -700,15 +721,11 @@ final class Kernel extends AbstractKernel
             return;
         }
 
-        $this->chdirDeprecationTriggered = true;
-
         trigger_deprecation('jolicode/castor', '1.8.0', 'Not defining the "CASTOR_USE_CHDIR" constant is deprecated. Add "defined(\'CASTOR_USE_CHDIR\') || define(\'CASTOR_USE_CHDIR\', true);" at the top of your castor.php so Castor changes its current directory to the working directory of the context (the default in Castor 2.0), or define it to false to keep the current behavior.');
     }
 
     private function configureContext(CommandLine $commandLine, OutputInterface $output, ContextRegistry $contextRegistry): void
     {
-        $contextRegistry->setDefaultIfEmpty();
-
         $contextNames = $contextRegistry->getNames();
 
         if (!$contextNames) {
