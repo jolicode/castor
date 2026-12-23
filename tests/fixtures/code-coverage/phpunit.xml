@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Runs a test with its code coverage, see CoverageTest: with its own port, as the main PHPUnit uses the default one -->
+<phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:noNamespaceSchemaLocation="../../../vendor/phpunit/phpunit/phpunit.xsd"
+    bootstrap="../../bootstrap.php"
+    cacheResult="false"
+>
+    <testsuites>
+        <testsuite name="default">
+            <file>../../Examples/LogInfoTest.php</file>
+        </testsuite>
+    </testsuites>
+
+    <source>
+        <include>
+            <directory>../../../src</directory>
+        </include>
+    </source>
+
+    <php>
+        <server name="ENDPOINT" value="http://127.0.0.1:9956" />
+        <server name="CASTOR_DISABLE_VERSION_CHECK" value="true" />
+        <server name="CASTOR_TEST" value="true" />
+    </php>
+</phpunit>

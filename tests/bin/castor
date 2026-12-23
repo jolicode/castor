@@ -1,33 +1,34 @@
-#!/usr/bin/env php
+#!/usr/bin/env -S php -d pcov.directory=/ -d pcov.exclude=~/vendor/~
 <?php
-require __DIR__ . '/../../vendor/autoload.php';
 
-use Castor\Console\ApplicationFactory;
-use SebastianBergmann\CodeCoverage\CodeCoverage;
+// Runs bin/castor and writes the code coverage of the process in CC_OUTPUT_DIRECTORY, see TaskTestCase.
+//
+// By default, PCOV only looks at the "src" directory of the current directory, which is not the one of
+// Castor in most of the tests: this can only be changed when PHP starts, hence the options above.
+
 use SebastianBergmann\CodeCoverage\Driver\Selector;
 use SebastianBergmann\CodeCoverage\Filter;
-use SebastianBergmann\CodeCoverage\Report\PHP;
 use SebastianBergmann\FileIterator\Facade as FileIteratorFacade;
 
-$filter = new Filter();
-foreach ((new FileIteratorFacade())->getFilesAsArray(__DIR__ . '/../src', '.php') as $file) {
-    $filter->includeFile($file);
+// With CASTOR_PHP_REPLACE, bin/castor runs another PHP script, which must not see the classes of Castor
+if (isset($_SERVER['CC_OUTPUT_DIRECTORY']) && !isset($_SERVER['CASTOR_PHP_REPLACE'])) {
+    (static function (string $outputDirectory): void {
+        require __DIR__ . '/../../vendor/autoload.php';
+
+        $filter = new Filter();
+        $filter->includeFiles(new FileIteratorFacade()->getFilesAsArray(\dirname(__DIR__, 2) . '/src', '.php'));
+
+        $driver = new Selector()->select($filter);
+        $driver->start();
+
+        register_shutdown_function(static function () use ($driver, $outputDirectory): void {
+            $file = $outputDirectory . '/' . getmypid() . '-' . bin2hex(random_bytes(8));
+
+            // Renamed once complete, as the process can be killed while it writes the file
+            file_put_contents($file, serialize($driver->stop()));
+            rename($file, $file . '.coverage');
+        });
+    })($_SERVER['CC_OUTPUT_DIRECTORY']);
 }
 
-$selector = new Selector();
-
-$coverage = new CodeCoverage(
-    $selector->forLineCoverage($filter),
-    $filter
-);
-
-$coverage->start($_SERVER['CC_TEST_NAME'] ?? 'test name');
-
-register_shutdown_function(function () use ($coverage) {
-    $coverage->stop();
-
-    $writer = new PHP();
-    $writer->process($coverage, $_SERVER['CC_OUTPUT_FILENAME'] ?? 'output-coverage.php');
-});
-
-ApplicationFactory::create()->run();
+require __DIR__ . '/../../bin/castor';

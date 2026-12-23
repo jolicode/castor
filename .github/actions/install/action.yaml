@@ -2,6 +2,10 @@ name: Install dependencies
 description: Install dependencies for the project and the phar builder
 
 inputs:
+  coverage:
+    description: The code coverage driver to install
+    required: false
+    default: none
   php-version:
     description: The PHP version to use
     required: true
@@ -44,7 +48,7 @@ runs:
       uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
       with:
         php-version: '${{ inputs.php-version }}'
-        coverage: none
+        coverage: '${{ inputs.coverage }}'
 
     - name: Get the Composer cache directory
       id: composer-cache

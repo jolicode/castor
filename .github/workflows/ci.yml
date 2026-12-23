@@ -122,6 +122,8 @@ jobs:
               bin: castor
               method: static
           - php: 8.5
+            # Only needed by CoverageTest, which is skipped in the other jobs
+            coverage: pcov
             castor:
               bin: bin/castor
               method: bin/castor
@@ -139,6 +141,7 @@ jobs:
       - uses: ./.github/actions/install
         with:
           php-version: "${{ matrix.php }}"
+          coverage: "${{ matrix.coverage || 'none' }}"
 
       - uses: ./.github/actions/cache
         with:
