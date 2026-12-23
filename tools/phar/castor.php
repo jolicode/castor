@@ -65,12 +65,14 @@ function compile(callable $compiler): void
 
     $composerFile = __DIR__ . '/../../composer.json';
     $composerJson = file_get_contents($composerFile);
+    $composerFileModifiedAt = filemtime($composerFile);
     $composerData = json_decode($composerJson, true);
     $composerData['config']['autoloader-suffix'] = 'CastorPharb0674093dafe41cab39902efe0941c3f';
 
     // A build that is not a release gets a snapshot version, like "v1.7.0-14-g4531440"
     $applicationFile = __DIR__ . '/../../src/Console/Application.php';
     $applicationSource = file_get_contents($applicationFile);
+    $applicationFileModifiedAt = filemtime($applicationFile);
     $snapshotVersion = snapshot_version();
 
     try {
@@ -85,8 +87,11 @@ function compile(callable $compiler): void
         }
         $compiler();
     } finally {
+        // With their dates, otherwise the phar looks older than its sources, see RepackHelper
         file_put_contents($composerFile, $composerJson);
+        touch($composerFile, $composerFileModifiedAt);
         file_put_contents($applicationFile, $applicationSource);
+        touch($applicationFile, $applicationFileModifiedAt);
     }
 }
 
