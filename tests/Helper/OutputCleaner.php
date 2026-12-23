@@ -72,7 +72,7 @@ final class OutputCleaner
 
         // binary
         $string = str_replace('tests/../', '', $string);
-        $string = str_replace('.../bin/castor', 'castor', $string);
+        $string = str_replace(['.../tests/bin/castor', '.../bin/castor'], 'castor', $string);
         $string = str_replace('.../castor', 'castor', $string);
         $string = preg_replace('#\S+?tools/phar/build/castor\S*#', 'castor', $string);
 

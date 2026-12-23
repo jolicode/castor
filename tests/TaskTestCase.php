@@ -4,8 +4,12 @@ namespace Castor\Tests;
 
 use Castor\Tests\Helper\OutputCleaner;
 use Castor\Tests\Helper\WebServerHelper;
+use PHPUnit\Framework\Attributes\After;
+use PHPUnit\Framework\Attributes\Before;
 use PHPUnit\Framework\TestCase;
+use PHPUnit\Runner\CodeCoverage;
 use Symfony\Component\Filesystem\Filesystem;
+use Symfony\Component\Finder\Finder;
 use Symfony\Component\Process\InputStream;
 use Symfony\Component\Process\Process;
 
@@ -14,12 +18,15 @@ abstract class TaskTestCase extends TestCase
     public static string $castorBin;
     public static string $castorCacheDir;
     public static bool $binary = false;
+    private ?string $coverageDirectory = null;
 
     public static function setUpBeforeClass(): void
     {
         WebServerHelper::start();
 
-        self::$castorBin = $_SERVER['CASTOR_BIN'] ?? __DIR__ . '/../bin/castor';
+        self::$castorBin = CodeCoverage::instance()->isActive()
+            ? __DIR__ . '/bin/castor'
+            : $_SERVER['CASTOR_BIN'] ?? __DIR__ . '/../bin/castor';
         self::$castorCacheDir = $_SERVER['CASTOR_CACHE_DIR'] ?? '/tmp/castor-tests/cache';
         if (!self::$castorCacheDir) {
             throw new \RuntimeException('CASTOR_CACHE_DIR is not set or empty.');
@@ -37,8 +44,6 @@ abstract class TaskTestCase extends TestCase
      */
     public function runTask(array $args, ?string $cwd = null, bool $needRemote = false, bool $needResetVendor = false, bool $needResetCache = true, ?string $input = null, array $env = []): Process
     {
-        $coverage = $this->result()?->getCodeCoverage();
-
         $extraEnv = [
             'ENDPOINT' => $_SERVER['ENDPOINT'],
             'CASTOR_CACHE_DIR' => self::$castorCacheDir,
@@ -48,14 +53,6 @@ abstract class TaskTestCase extends TestCase
 
         if (!$needRemote) {
             $extraEnv['CASTOR_NO_REMOTE'] = 1;
-        }
-
-        if ($coverage) {
-            self::$castorBin = __DIR__ . '/bin/castor';
-            $testName = debug_backtrace()[1]['class'] . '::' . debug_backtrace()[1]['function'];
-            $outputFilename = stream_get_meta_data(tmpfile())['uri'];
-            $extraEnv['CC_OUTPUT_FILENAME'] = $outputFilename;
-            $extraEnv['CC_TEST_NAME'] = $testName;
         }
 
         $workingDirectory = $cwd ? str_replace('{{ base }}', __DIR__ . '/..', $cwd) : __DIR__ . '/..';
@@ -102,10 +99,6 @@ abstract class TaskTestCase extends TestCase
             $process->run();
         }
 
-        if ($coverage) {
-            $coverage->merge(require $outputFilename);
-        }
-
         return $process;
     }
 
@@ -118,6 +111,37 @@ abstract class TaskTestCase extends TestCase
     public function assertSameWithCleaning(string $expected, string $actualString, string $message = ''): void
     {
         self::assertSame($expected, OutputCleaner::cleanOutput($actualString), $message);
+    }
+
+    #[Before]
+    protected function startCoverageOfProcesses(): void
+    {
+        if (!CodeCoverage::instance()->isActive()) {
+            return;
+        }
+
+        $this->coverageDirectory = sys_get_temp_dir() . '/castor-tests/coverage/' . bin2hex(random_bytes(8));
+        new Filesystem()->mkdir($this->coverageDirectory);
+
+        // Given by symfony/process to all the processes, even in the tests that do not use runTask()
+        $_ENV['CC_OUTPUT_DIRECTORY'] = $this->coverageDirectory;
+    }
+
+    #[After]
+    protected function mergeCoverageOfProcesses(): void
+    {
+        if (null === $this->coverageDirectory) {
+            return;
+        }
+
+        unset($_ENV['CC_OUTPUT_DIRECTORY']);
+
+        foreach (new Finder()->files()->in($this->coverageDirectory)->name('*.coverage') as $file) {
+            CodeCoverage::instance()->codeCoverage()->append(unserialize($file->getContents()), $this->valueObjectForEvents()->id());
+        }
+
+        new Filesystem()->remove($this->coverageDirectory);
+        $this->coverageDirectory = null;
     }
 
     protected function getCommand(array $args): array
