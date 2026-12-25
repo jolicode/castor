@@ -41,6 +41,12 @@ function complete_context(ContextCreatedEvent $event): void
     $event->context = $event->context->withData(['completed_by' => 'plugin']);
 }
 
+#[AsListener(BeforeExecuteTaskEvent::class, repeatable: true)]
+function announce_each_registration(BeforeExecuteTaskEvent $event): void
+{
+    io()->writeln('[plugin repeatable listener] in ' . context()->workingDirectory);
+}
+
 #[AsContext(name: 'plugin-context')]
 function plugin_context(): Context
 {
