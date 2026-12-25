@@ -563,14 +563,15 @@ function mount(string $path, ?string $namespacePrefix = null, ?string $file = nu
  * file and its contexts are the ones of its own repository: they are not
  * loaded.
  *
- * @param string                            $package         The name of the package, like "vendor/package"
- * @param ?string                           $namespacePrefix Prepended to the namespace of its tasks, like "app" for "app:build"
- * @param ?callable(Attribute\AsTask): bool $taskFilter      Whether to keep each task, see TaskFilter::only() and TaskFilter::except()
- * @param ?string                           $mount           The working directory of its tasks and its listeners, relative to the project. Defaults to the one of the context
+ * @param string                                                     $package         The name of the package, like "vendor/package"
+ * @param ?string                                                    $namespacePrefix Prepended to the namespace of its tasks, like "app" for "app:build"
+ * @param ?callable(Attribute\AsTask): bool                          $taskFilter      Whether to keep each task, see TaskFilter::only() and TaskFilter::except()
+ * @param ?string                                                    $mount           The working directory of its tasks and its listeners, relative to the project. Defaults to the one of the context
+ * @param ?callable(Attribute\AsListener, \ReflectionFunction): bool $listenerFilter  Whether to keep each listener, receiving its attribute and its function
  */
-function register_plugin(string $package, ?string $namespacePrefix = null, ?callable $taskFilter = null, ?string $mount = null): void
+function register_plugin(string $package, ?string $namespacePrefix = null, ?callable $taskFilter = null, ?string $mount = null, ?callable $listenerFilter = null): void
 {
-    Container::get()->pluginRegistrar->register($package, $namespacePrefix, $taskFilter, $mount);
+    Container::get()->pluginRegistrar->register($package, $namespacePrefix, $taskFilter, $mount, $listenerFilter);
 }
 
 /**
