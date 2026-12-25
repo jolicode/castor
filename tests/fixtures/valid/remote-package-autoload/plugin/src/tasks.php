@@ -9,6 +9,7 @@ use Castor\Context;
 use Castor\Event\BeforeExecuteTaskEvent;
 use Castor\Event\ContextCreatedEvent;
 
+use function Castor\context;
 use function Castor\io;
 
 #[AsTask(namespace: 'plugin', description: 'A task autoloaded by the plugin')]
@@ -31,7 +32,7 @@ function release(): void
 #[AsListener(BeforeExecuteTaskEvent::class)]
 function announce(BeforeExecuteTaskEvent $event): void
 {
-    io()->writeln('[plugin listener] before ' . $event->task->getName());
+    io()->writeln('[plugin listener] before ' . $event->task->getName() . ' in ' . context()->workingDirectory);
 }
 
 #[AsListener(ContextCreatedEvent::class)]

@@ -30,7 +30,7 @@ class RegisterPluginTest extends TaskTestCase
         $process = $this->runTask(['plugin:hello'], $this->directory . '/registered', needRemote: true);
 
         $this->assertSame(0, $process->getExitCode(), $process->getErrorOutput());
-        $this->assertStringContainsString("[plugin listener] before plugin:hello\nHello from the plugin", $process->getOutput());
+        $this->assertStringContainsString('[plugin listener] before plugin:hello in ' . realpath($this->directory . '/registered') . "\nHello from the plugin", $process->getOutput());
         // In the working directory of the context, not in the one of the package
         $this->assertStringContainsString('Working directory: ' . realpath($this->directory . '/registered') . "\n", $process->getOutput());
         $this->assertStringNotContainsString('castor-test/plugin', $process->getErrorOutput());
@@ -117,6 +117,19 @@ class RegisterPluginTest extends TaskTestCase
         ];
     }
 
+    public function testTheTasksAndTheListenersOfAPluginRunInItsMount(): void
+    {
+        mkdir($this->directory . '/registered/project');
+        $this->writeCastorFile("register_plugin('castor-test/plugin', mount: 'project');");
+
+        $process = $this->runTask(['plugin:hello'], $this->directory . '/registered', needRemote: true);
+
+        $this->assertSame(0, $process->getExitCode(), $process->getErrorOutput());
+        $directory = realpath($this->directory . '/registered/project');
+        $this->assertStringContainsString('[plugin listener] before plugin:hello in ' . $directory . "\n", $process->getOutput());
+        $this->assertStringContainsString('Working directory: ' . $directory . "\n", $process->getOutput());
+    }
+
     public function testRegisteringAPluginTwiceLoadsItOnce(): void
     {
         $this->writeCastorFile("register_plugin('castor-test/plugin');\nregister_plugin('castor-test/plugin');");
@@ -192,6 +205,7 @@ class RegisterPluginTest extends TaskTestCase
     {
         yield 'registered by the project' => ["register_plugin('castor-test/plugin');", ''];
         yield 'registered by a mounted directory' => ["mount(__DIR__ . '/sub');", "Castor\\register_plugin('castor-test/plugin');"];
+        yield 'registered with a mount' => ["register_plugin('castor-test/plugin', mount: 'sub');", ''];
         // Deprecated
         yield 'not registered' => ['', ''];
     }
@@ -248,7 +262,11 @@ class RegisterPluginTest extends TaskTestCase
         ];
         yield 'task filter on a plugin already registered' => [
             "register_plugin('castor-test/plugin'); register_plugin('castor-test/plugin', taskFilter: fn () => true);",
-            'The plugin "castor-test/plugin" is already registered, it cannot be registered again with a task filter.',
+            'The plugin "castor-test/plugin" is already registered, it cannot be registered again with a task filter or a mount.',
+        ];
+        yield 'mount not existing' => [
+            "register_plugin('castor-test/plugin', mount: 'unknown');",
+            '/registered/unknown" the plugin "castor-test/plugin" is mounted in does not exist.',
         ];
         yield 'not a package name' => [
             "register_plugin('plugin');",
