@@ -24,6 +24,7 @@ class AsTask
      * @param string|bool                            $enabled                An expression may be given, like "var('production') == true || context().name == 'ci'"
      * @param bool                                   $ignoreValidationErrors Accepts unknown arguments and options
      * @param bool                                   $default                Runs this task when castor is called without a task name
+     * @param bool                                   $internal               Only for the repository of the package defining it: never exposed by register_plugin(), nor by import() or mount()
      */
     public function __construct(
         public string $name = '',
@@ -34,6 +35,7 @@ class AsTask
         public string|bool $enabled = true,
         public bool $ignoreValidationErrors = false,
         public bool $default = false,
+        public bool $internal = false,
     ) {
     }
 }
