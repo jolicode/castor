@@ -79,4 +79,21 @@ class RemotePackageAutoloadTest extends TaskTestCase
         $this->assertSame(0, $process->getExitCode(), $process->getErrorOutput());
         $this->assertStringContainsString('Hello from the package', $process->getOutput());
     }
+
+    public function testACastorPluginWithACastorComposerJsonRequiresItself(): void
+    {
+        $process = $this->runTask(['tooled:release'], $this->directory . '/tooled', needRemote: true);
+
+        $this->assertSame(0, $process->getExitCode(), $process->getErrorOutput());
+        $this->assertStringContainsString('RELEASED', $process->getOutput());
+        // Installed from its own directory, without being in castor.composer.json
+        $this->assertTrue(is_link($this->directory . '/tooled/.castor/vendor/castor-test/tooled'));
+        $this->assertStringNotContainsString('castor-test/tooled', (string) file_get_contents($this->directory . '/tooled/castor.composer.json'));
+        $this->assertStringContainsString('"name": "castor-test/tooled"', (string) file_get_contents($this->directory . '/tooled/castor.composer.lock'));
+
+        $process = $this->runTask(['tooled:hello'], $this->directory . '/tooled', needRemote: true);
+
+        $this->assertSame(0, $process->getExitCode(), $process->getErrorOutput());
+        $this->assertStringContainsString('Hello from the tooled plugin', $process->getOutput());
+    }
 }
