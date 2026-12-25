@@ -23,7 +23,10 @@ class PluginRegistrar
     ) {
     }
 
-    public function register(string $package, ?string $namespacePrefix = null): void
+    /**
+     * @param ?callable(\Castor\Attribute\AsTask): bool $taskFilter
+     */
+    public function register(string $package, ?string $namespacePrefix = null, ?callable $taskFilter = null): void
     {
         if (str_contains($package, '://')) {
             throw new \InvalidArgumentException(\sprintf('The plugin "%s" must be the name of a package, like "vendor/package", without "%s".', $package, strstr($package, '://', true) . '://'));
@@ -36,6 +39,10 @@ class PluginRegistrar
         if (\array_key_exists($package, $this->plugins)) {
             if ($this->plugins[$package] !== $namespacePrefix) {
                 throw new ImportError(\sprintf('The plugin "%s" is already registered %s, it cannot be registered %s too.', $package, self::describePrefix($this->plugins[$package]), self::describePrefix($namespacePrefix)));
+            }
+
+            if (null !== $taskFilter) {
+                throw new ImportError(\sprintf('The plugin "%s" is already registered, it cannot be registered again with a task filter.', $package));
             }
 
             return;
@@ -57,6 +64,7 @@ class PluginRegistrar
             allowRemotePackage: false,
             package: $package,
             plugin: true,
+            taskFilter: null === $taskFilter ? null : $taskFilter(...),
         ));
     }
 

@@ -21,6 +21,7 @@ use Castor\Event\BeforeBootEvent;
 use Castor\Event\FunctionsResolvedEvent;
 use Castor\Exception\CouldNotFindEntrypointException;
 use Castor\Helper\PlatformHelper;
+use Castor\Import\Exception\ImportError;
 use Castor\Import\Importer;
 use Castor\Import\Mount;
 use Castor\Import\Remote\Composer;
@@ -526,14 +527,15 @@ final class Kernel extends AbstractKernel
 
         // The contexts of a plugin, and the internal tasks of a package, are
         // the ones of its own repository
+        $taskDescriptors = array_values(array_filter(
+            $descriptorsCollection->taskDescriptors,
+            fn (TaskDescriptor $descriptor): bool => !$descriptor->taskAttribute->internal || (null === $mount->package && !isset($this->notImportedPackageDefinitions[$descriptor->function])),
+        ));
         $descriptorsCollection = new DescriptorsCollection(
             $mount->plugin ? [] : $descriptorsCollection->contextDescriptors,
             $mount->plugin ? [] : $descriptorsCollection->contextGeneratorDescriptors,
             $descriptorsCollection->listenerDescriptors,
-            array_values(array_filter(
-                $descriptorsCollection->taskDescriptors,
-                fn (TaskDescriptor $descriptor): bool => !$descriptor->taskAttribute->internal || (null === $mount->package && !isset($this->notImportedPackageDefinitions[$descriptor->function])),
-            )),
+            $mount->plugin ? $this->filterPluginTasks($mount, $taskDescriptors) : $taskDescriptors,
             $descriptorsCollection->symfonyTaskDescriptors,
         );
 
@@ -641,6 +643,38 @@ final class Kernel extends AbstractKernel
         }
 
         return $mountDefinitions;
+    }
+
+    /**
+     * The tasks of a plugin the project keeps, with the task filter given to
+     * register_plugin(), before its prefix.
+     *
+     * @param list<TaskDescriptor> $taskDescriptors
+     *
+     * @return list<TaskDescriptor>
+     */
+    private function filterPluginTasks(Mount $mount, array $taskDescriptors): array
+    {
+        if (null === $mount->taskFilter) {
+            return $taskDescriptors;
+        }
+
+        $kept = [];
+
+        foreach ($taskDescriptors as $taskDescriptor) {
+            $keep = ($mount->taskFilter)($taskDescriptor->taskAttribute);
+
+            // @phpstan-ignore function.alreadyNarrowedType (not enforced at runtime for a callable)
+            if (!\is_bool($keep)) {
+                throw new ImportError(\sprintf('The task filter of the plugin "%s" must return a bool, "%s" returned.', $mount->package, get_debug_type($keep)));
+            }
+
+            if ($keep) {
+                $kept[] = $taskDescriptor;
+            }
+        }
+
+        return $kept;
     }
 
     private function deprecateNotImportedPackages(CommandLine $commandLine, Composer $composer): void
