@@ -36,7 +36,7 @@ class RegisterPluginTest extends TaskTestCase
         $this->assertStringNotContainsString('castor-test/plugin', $process->getErrorOutput());
     }
 
-    public function testTheCastorFileAndTheContextsOfAPluginAreNotLoaded(): void
+    public function testTheCastorFileTheContextsAndTheInternalTasksOfAPluginAreNotLoaded(): void
     {
         $this->writeCastorFile("register_plugin('castor-test/plugin');");
 
@@ -45,6 +45,7 @@ class RegisterPluginTest extends TaskTestCase
         $this->assertSame(0, $process->getExitCode(), $process->getErrorOutput());
         $this->assertStringContainsString('plugin:hello', $process->getOutput());
         $this->assertStringNotContainsString('plugin:check', $process->getOutput());
+        $this->assertStringNotContainsString('plugin:release', $process->getOutput());
 
         $process = $this->runTask(['list'], $this->directory . '/registered', needRemote: true);
 
@@ -60,6 +61,16 @@ class RegisterPluginTest extends TaskTestCase
 
         $this->assertSame(0, $process->getExitCode(), $process->getErrorOutput());
         $this->assertStringContainsString('Hello from the plugin', $process->getOutput());
+    }
+
+    public function testTheInternalTasksOfAPluginAreOnlyInItsOwnRepository(): void
+    {
+        $process = $this->runTask(['list', '--raw'], $this->directory . '/plugin', needRemote: true);
+
+        $this->assertSame(0, $process->getExitCode(), $process->getErrorOutput());
+        $this->assertStringContainsString('plugin:release', $process->getOutput());
+        $this->assertStringContainsString('plugin:hello', $process->getOutput());
+        $this->assertStringContainsString('plugin:check', $process->getOutput());
     }
 
     public function testRegisteringAPluginTwiceLoadsItOnce(): void
