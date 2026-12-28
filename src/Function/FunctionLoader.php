@@ -54,9 +54,15 @@ final readonly class FunctionLoader
     public function loadListeners(array $listenerDescriptors): void
     {
         foreach ($listenerDescriptors as $descriptor) {
+            $listener = $descriptor->reflectionFunction->getClosure();
+
+            if (null !== $workingDirectory = $descriptor->workingDirectory) {
+                $listener = $this->withWorkingDirectory($listener, $workingDirectory);
+            }
+
             $this->eventDispatcher->addListener(
                 $descriptor->asListener->event,
-                $descriptor->reflectionFunction->getClosure(),
+                $listener,
                 $descriptor->asListener->priority
             );
         }
@@ -93,5 +99,29 @@ final readonly class FunctionLoader
         foreach ($symfonyTaskDescriptors as $descriptor) {
             $this->application->addCommand(SymfonyTaskCommand::createFromDescriptor($descriptor, $this->phpRunner, $this->processRunner));
         }
+    }
+
+    /**
+     * Runs the listener with the working directory of its mount in the current
+     * context, like the tasks of the mount.
+     */
+    private function withWorkingDirectory(\Closure $listener, string $workingDirectory): \Closure
+    {
+        $contextRegistry = $this->contextRegistry;
+
+        return static function (mixed ...$arguments) use ($listener, $workingDirectory, $contextRegistry): mixed {
+            if (!$contextRegistry->hasCurrentContext()) {
+                return $listener(...$arguments);
+            }
+
+            $initialContext = $contextRegistry->getCurrentContext();
+            $contextRegistry->setCurrentContext($initialContext->withWorkingDirectory($workingDirectory));
+
+            try {
+                return $listener(...$arguments);
+            } finally {
+                $contextRegistry->setCurrentContext($initialContext);
+            }
+        };
     }
 }
