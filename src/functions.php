@@ -530,16 +530,14 @@ function http_client(): HttpClientInterface
 }
 
 /**
- * Loads the tasks, contexts and listeners of a PHP file, of the PHP files of a
- * directory, or of a Composer package like "composer://vendor/package", required
- * in castor.composer.json: the ones of its castor.php and of the files it
- * autoloads. Unlike mount(), it does not change the working directory of the
- * tasks.
+ * Loads the tasks, contexts and listeners of a PHP file, or of the PHP files of
+ * a directory. Unlike mount(), it does not change the working directory of the
+ * tasks. Use register_plugin() for a Composer package.
  *
  * Classes are not imported: they are autoloaded, from the "autoload" section of
  * castor.composer.json.
  *
- * @param ?string $file The file to load from the package. Defaults to its castor.php
+ * @param ?string $file Deprecated, only for a package: the file to load from it
  */
 function import(string $path, ?string $file = null): void
 {
@@ -548,8 +546,8 @@ function import(string $path, ?string $file = null): void
 
 /**
  * Loads the tasks of another Castor application, a directory with its own
- * castor.php or a Composer package like "composer://vendor/package", the tasks
- * of the files it autoloads included: they run in its directory.
+ * castor.php: they run in its directory. Use register_plugin() for a Composer
+ * package.
  *
  * @param ?string $namespacePrefix Prepended to the namespace of its tasks, like "app" for "app:build"
  * @param ?string $file            The file to load instead of its castor.php

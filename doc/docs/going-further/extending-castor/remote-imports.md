@@ -5,11 +5,12 @@ description: >
   and control remote imports for security.
 ---
 
-# Import remote functions
+# Remote packages
 
 In addition to loading functions locally from your filesystem, Castor can also
-import external functions remote resources. This document explains how to
-achieve this.
+use Composer packages: their functions and classes, and the tasks and listeners
+of the [plugins](plugins.md). This document explains how to declare and install
+them.
 
 > [!WARNING]
 > Remote imports is in an experimental state and may change in the future.
@@ -109,31 +110,19 @@ out in `castor.composer.json`:
 Your packages are then resolved against Packagist only, and Castor may break at
 runtime, when a class is loaded from the wrong copy.
 
-## Importing a remote package
+## Using the tasks of a package
 
 Requiring a package gives its functions and classes: they are autoloaded, like
-in any Composer project. Its tasks, contexts and listeners are loaded once you
-import it:
+in any Composer project. Its tasks and listeners are exposed once you register
+it as a [plugin](plugins.md):
 
 ```php
-use function Castor\import;
+use function Castor\register_plugin;
 
-import('composer://vendor/package');
+register_plugin('vendor/package');
 ```
 
-Castor then loads the `castor.php` file of the package, when it has one, and
-the tasks, contexts and listeners of the files it autoloads. The `file` argument
-loads another file of the package instead of its `castor.php`:
-
-```php
-import('composer://vendor/package', file: 'functions.php');
-```
-
-To run the tasks of the package in its own directory, or to prefix their
-namespace, [mount it](mount.md#mounting-a-remote-package) instead.
-
-To get only the tasks and the listeners of the files the package autoloads,
-without its `castor.php` file, [register it as a plugin](plugins.md).
+See [plugins](plugins.md) to prefix its tasks, or write your own plugin.
 
 > [!WARNING]
 > The tasks, contexts and listeners of the files a package autoloads are still

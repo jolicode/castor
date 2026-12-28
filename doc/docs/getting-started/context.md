@@ -92,7 +92,7 @@ defined('CASTOR_USE_CHDIR') || define('CASTOR_USE_CHDIR', true);
 ```
 
 The guard matters as soon as several `castor.php` files run in the same process:
-a mounted project, an imported file or a `composer://` package may define the
+a mounted project, an imported file or a plugin may define the
 constant too, and a second bare `define()` would raise
 `Constant CASTOR_USE_CHDIR already defined`.
 
