@@ -3,6 +3,7 @@
 namespace Castor\Console\Input;
 
 use Castor\Console\Application;
+use Castor\Console\Command\ComposerCommand;
 use Castor\Console\Command\SelfUpdateCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Command\CompleteCommand;
@@ -55,6 +56,15 @@ final readonly class CommandLine
     public function isSelfUpdate(): bool
     {
         return SelfUpdateCommand::NAME === $this->getCommand()?->getName();
+    }
+
+    /**
+     * Whether "castor composer" runs, which manages the packages the castor
+     * file uses: some of them may not be installed yet.
+     */
+    public function isComposer(): bool
+    {
+        return ComposerCommand::NAME === $this->getCommand()?->getName();
     }
 
     /**

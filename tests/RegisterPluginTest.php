@@ -266,6 +266,21 @@ class RegisterPluginTest extends TaskTestCase
         $this->assertStringEqualsFile($castorFile, $code);
     }
 
+    public function testAPluginRegisteredBeforeBeingRequiredCanBeRequired(): void
+    {
+        $this->writeCastorFile("register_plugin('castor-test/plugin');", 'required');
+
+        $process = $this->runTask(['composer', 'require', 'castor-test/plugin:*@dev', '--no-interaction'], $this->directory . '/required', needRemote: true);
+
+        $this->assertSame(0, $process->getExitCode(), $process->getErrorOutput());
+        $this->assertStringContainsString('Could not import "castor-test/plugin": The package is not installed.', $process->getErrorOutput());
+
+        $process = $this->runTask(['plugin:hello'], $this->directory . '/required', needRemote: true);
+
+        $this->assertSame(0, $process->getExitCode(), $process->getErrorOutput());
+        $this->assertStringContainsString('Hello from the plugin', $process->getOutput());
+    }
+
     private function writeCastorFile(string $code, string $directory = 'registered'): void
     {
         $use = '' === $code ? '' : "\nuse function Castor\\mount;\nuse function Castor\\register_plugin;\n\n" . $code . "\n";

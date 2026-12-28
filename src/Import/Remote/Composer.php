@@ -199,7 +199,8 @@ class Composer
 
     /**
      * Returns the directory of an installed package, like "vendor/package",
-     * or null when the remote packages are disabled (which is logged).
+     * or null when the remote packages are disabled, or when "castor composer"
+     * runs and the package is not installed (which is logged).
      *
      * @throws ImportError When the package is not installed
      */
@@ -218,6 +219,13 @@ class Composer
         }
 
         if (!$packageDirectory = $this->findPackageDirectory($package)) {
+            // "castor composer" is the way to install it: it must not stop
+            if ($this->commandLine->isComposer()) {
+                $this->logger->warning(\sprintf('Could not import "%s": The package is not installed.', $package));
+
+                return null;
+            }
+
             throw new ImportError(\sprintf('The package "%s" is not installed, require it with "castor composer require %s".', $package, $package));
         }
 

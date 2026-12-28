@@ -17,13 +17,15 @@ use Symfony\Component\Filesystem\Path;
 
 /** @internal */
 #[AsCommand(
-    name: 'castor:composer',
+    name: self::NAME,
     description: 'Interact with built-in Composer for castor',
     aliases: ['composer'],
 )]
 final class ComposerCommand extends Command
 {
     use GetRawTokenTrait;
+
+    public const string NAME = 'castor:composer';
 
     public function __construct(
         private readonly string $rootDir,

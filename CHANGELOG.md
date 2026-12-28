@@ -35,6 +35,7 @@
 * Give the prefix and the working directory of `mount('composer://vendor/package', 'prefix')` to the tasks of the files the package autoloads, which were added to the root application
 * Create the context once the mounted directories and the plugins are loaded, so their `ContextCreatedEvent` listeners can update it, and `--context` accepts the contexts of a mounted directory when the project has its own. A `castor.php` loaded with `mount()` can no longer use the context outside of a function, like the one of the project
 * Stop Castor as if it had received the `CTRL+C` when a process is interrupted by one, like a shell: a `catch` in the task can no longer carry on after it, the warning is no longer shown, and the `onSignals` handlers of the task are called
+* Run `castor composer` when `castor.php` imports or mounts a package that is not installed, instead of stopping with an error that tells to run `castor composer require`: the package is skipped, with a warning
 
 ## 1.9.1 (2026-10-29)
 
