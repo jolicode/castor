@@ -73,6 +73,50 @@ class RegisterPluginTest extends TaskTestCase
         $this->assertStringContainsString('plugin:check', $process->getOutput());
     }
 
+    /**
+     * @param list<string> $kept
+     * @param list<string> $excluded
+     */
+    #[DataProvider('provideTaskFilters')]
+    public function testATaskFilterKeepsSomeTasks(string $code, array $kept, array $excluded): void
+    {
+        $this->writeCastorFile($code);
+
+        $process = $this->runTask(['list', '--raw'], $this->directory . '/registered', needRemote: true);
+
+        $this->assertSame(0, $process->getExitCode(), $process->getErrorOutput());
+
+        foreach ($kept as $task) {
+            $this->assertMatchesRegularExpression('{^' . preg_quote($task) . ' }m', $process->getOutput());
+        }
+
+        foreach ($excluded as $task) {
+            $this->assertDoesNotMatchRegularExpression('{^' . preg_quote($task) . ' }m', $process->getOutput());
+        }
+    }
+
+    /**
+     * @return iterable<string, array{string, list<string>, list<string>}>
+     */
+    public static function provideTaskFilters(): iterable
+    {
+        yield 'only' => [
+            "register_plugin('castor-test/plugin', taskFilter: Castor\\TaskFilter::only('plugin:hello'));",
+            ['plugin:hello'],
+            ['plugin:lint'],
+        ];
+        yield 'except, before the prefix' => [
+            "register_plugin('castor-test/plugin', namespacePrefix: 'app', taskFilter: Castor\\TaskFilter::except('plugin:h*'));",
+            ['app:plugin:lint'],
+            ['app:plugin:hello', 'plugin:hello'],
+        ];
+        yield 'callback' => [
+            "register_plugin('castor-test/plugin', taskFilter: fn (Castor\\Attribute\\AsTask \$task): bool => 'lint' === \$task->name);",
+            ['plugin:lint'],
+            ['plugin:hello'],
+        ];
+    }
+
     public function testRegisteringAPluginTwiceLoadsItOnce(): void
     {
         $this->writeCastorFile("register_plugin('castor-test/plugin');\nregister_plugin('castor-test/plugin');");
@@ -197,6 +241,14 @@ class RegisterPluginTest extends TaskTestCase
         yield 'two prefixes' => [
             "register_plugin('castor-test/plugin'); register_plugin('castor-test/plugin', namespacePrefix: 'app');",
             'The plugin "castor-test/plugin" is already registered without prefix, it cannot be registered with the prefix "app" too.',
+        ];
+        yield 'task filter not returning a bool' => [
+            "register_plugin('castor-test/plugin', taskFilter: fn () => 1);",
+            'The task filter of the plugin "castor-test/plugin" must return a bool, "int" returned.',
+        ];
+        yield 'task filter on a plugin already registered' => [
+            "register_plugin('castor-test/plugin'); register_plugin('castor-test/plugin', taskFilter: fn () => true);",
+            'The plugin "castor-test/plugin" is already registered, it cannot be registered again with a task filter.',
         ];
         yield 'not a package name' => [
             "register_plugin('plugin');",
