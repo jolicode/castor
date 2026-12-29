@@ -12,7 +12,7 @@ use Castor\Event\ContextCreatedEvent;
 use function Castor\context;
 use function Castor\io;
 
-#[AsTask(namespace: 'plugin', description: 'A task autoloaded by the plugin')]
+#[AsTask(namespace: 'plugin', description: 'A task autoloaded by the plugin', aliases: ['hi'])]
 function hello(): void
 {
     io()->writeln('Hello from the plugin');
@@ -39,6 +39,12 @@ function announce(BeforeExecuteTaskEvent $event): void
 function complete_context(ContextCreatedEvent $event): void
 {
     $event->context = $event->context->withData(['completed_by' => 'plugin']);
+}
+
+#[AsListener(BeforeExecuteTaskEvent::class, repeatable: true)]
+function announce_each_registration(BeforeExecuteTaskEvent $event): void
+{
+    io()->writeln('[plugin repeatable listener] in ' . context()->workingDirectory);
 }
 
 #[AsContext(name: 'plugin-context')]
