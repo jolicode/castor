@@ -9,6 +9,15 @@ inputs:
 runs:
   using: composite
   steps:
+    # On Intel macOS, Homebrew lives in /usr/local, which clang searches before
+    # the headers static-php-cli builds: curl is then compiled against the
+    # OpenSSL of Homebrew and fails to link against the one of static-php-cli.
+    # https://github.com/crazywhalecc/static-php-cli/issues/1289
+    - name: Hide the OpenSSL headers of Homebrew
+      run: brew unlink openssl@3
+      shell: bash
+      if: runner.os == 'macOS' && runner.arch == 'X64'
+
     # Only the static tasks are loaded: the examples imported by the root
     # castor.php download remote packages, and the curl bundled in the static
     # PHP of the Intel macOS runner crashes on HTTP/3 (see the install action).
