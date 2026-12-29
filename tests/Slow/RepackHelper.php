@@ -3,6 +3,7 @@
 namespace Castor\Tests\Slow;
 
 use Symfony\Component\Filesystem\Filesystem;
+use Symfony\Component\Finder\Finder;
 use Symfony\Component\Process\Process;
 
 class RepackHelper
@@ -91,8 +92,9 @@ class RepackHelper
             $command[] = '--allow-unattested';
         } else {
             $castorPhar = __DIR__ . '/../../tools/phar/build/castor.linux-amd64.phar';
-            if (!file_exists($castorPhar)) {
-                new Process([$castorBin, 'castor:phar:linux'])->mustRun();
+            if (self::isPharOutdated($castorPhar)) {
+                // Not with $castorBin, which can be the phar to replace
+                new Process([__DIR__ . '/../../bin/castor', 'castor:phar:linux'], cwd: __DIR__ . '/../..', timeout: 5 * 60)->mustRun();
             }
             $command[] = '--castor-phar';
             $command[] = $castorPhar;
@@ -105,5 +107,25 @@ class RepackHelper
         $process->mustRun();
 
         return $castorAppDirPath . '/my-app.linux-amd64.phar';
+    }
+
+    private static function isPharOutdated(string $castorPhar): bool
+    {
+        if (!file_exists($castorPhar)) {
+            return true;
+        }
+
+        $builtAt = filemtime($castorPhar);
+        $root = \dirname(__DIR__, 2);
+        $sources = [
+            $root . '/bin/castor',
+            $root . '/src',
+            // With the directories, whose date changes when a file is removed
+            ...array_keys(iterator_to_array(new Finder()->in($root . '/src'))),
+            $root . '/tools/phar/box.linux-amd64.json',
+            $root . '/vendor/composer/installed.php',
+        ];
+
+        return array_any($sources, static fn (string $source): bool => filemtime($source) > $builtAt);
     }
 }
