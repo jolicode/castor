@@ -32,9 +32,10 @@ class PluginRegistrar
     }
 
     /**
-     * @param ?callable(\Castor\Attribute\AsTask): bool $taskFilter
+     * @param ?callable(\Castor\Attribute\AsTask): bool                          $taskFilter
+     * @param ?callable(\Castor\Attribute\AsListener, \ReflectionFunction): bool $listenerFilter
      */
-    public function register(string $package, ?string $namespacePrefix = null, ?callable $taskFilter = null, ?string $mount = null): void
+    public function register(string $package, ?string $namespacePrefix = null, ?callable $taskFilter = null, ?string $mount = null, ?callable $listenerFilter = null): void
     {
         if (str_contains($package, '://')) {
             throw new \InvalidArgumentException(\sprintf('The plugin "%s" must be the name of a package, like "vendor/package", without "%s".', $package, strstr($package, '://', true) . '://'));
@@ -85,6 +86,7 @@ class PluginRegistrar
             plugin: true,
             repeated: $repeated,
             taskFilter: null === $taskFilter ? null : $taskFilter(...),
+            listenerFilter: null === $listenerFilter ? null : $listenerFilter(...),
         ));
     }
 }
