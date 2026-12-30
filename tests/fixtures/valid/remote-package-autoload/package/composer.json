@@ -3,6 +3,10 @@
     "type": "castor-plugin",
     "repositories": [
         {
+            "type": "path",
+            "url": "../functions"
+        },
+        {
             "packagist.org": false
         }
     ],
@@ -12,6 +16,6 @@
         ]
     },
     "require-dev": {
-        "castor-test/not-installable": "^1.0"
+        "castor-test/functions": "*@dev"
     }
 }
