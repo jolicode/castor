@@ -17,6 +17,7 @@ use Symfony\Component\Console\Output\Output;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Filesystem\Filesystem;
+use Symfony\Component\Filesystem\Path;
 
 /** @internal */
 class Composer
@@ -283,7 +284,7 @@ class Composer
         $useBundledPackages = $useBundledPackages && $this->areBundledPackagesEnabled($composerJsonFilePath);
         $castorPluginLockFile = $this->isCastorPlugin($composerJsonFilePath) ? \dirname($composerJsonFilePath) . '/castor.composer.lock' : null;
 
-        $composerApplication = new ComposerApplication($this->bundledPackages, $useBundledPackages, $castorPluginLockFile);
+        $composerApplication = new ComposerApplication($this->bundledPackages, $useBundledPackages, $castorPluginLockFile, $this->findSelfPlugin($composerJsonFilePath));
         $composerApplication->setAutoExit(false);
 
         $this->logger->debug('Running Composer command.', [
@@ -420,10 +421,40 @@ class Composer
     }
 
     /**
+     * The Castor plugin whose repository a castor.composer.json belongs to,
+     * when its composer.json next to it is the one of a "castor-plugin" package.
+     *
+     * @return array{name: string, url: string}|null
+     */
+    private static function findSelfPlugin(string $composerJsonFile): ?array
+    {
+        if ('castor.composer.json' !== basename($composerJsonFile)) {
+            return null;
+        }
+
+        $directory = \dirname($composerJsonFile);
+        if ('.castor' === basename($directory)) {
+            $directory = \dirname($directory);
+        }
+
+        if (!self::isCastorPlugin($file = $directory . '/composer.json')) {
+            return null;
+        }
+
+        $name = json_decode((string) file_get_contents($file), true)['name'] ?? null;
+
+        // Relative to the directory Composer runs in, the one of castor.composer.json:
+        // castor.composer.lock keeps this path, and is committed
+        $url = Path::makeRelative($directory, \dirname($composerJsonFile)) ?: '.';
+
+        return \is_string($name) ? ['name' => $name, 'url' => $url] : null;
+    }
+
+    /**
      * Whether the file is the composer.json of a Castor plugin, which also
      * lists its remote packages in its own repository.
      */
-    private function isCastorPlugin(string $composerJsonFile): bool
+    private static function isCastorPlugin(string $composerJsonFile): bool
     {
         if ('composer.json' !== basename($composerJsonFile) || !file_exists($composerJsonFile)) {
             return false;
